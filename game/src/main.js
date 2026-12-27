@@ -15,69 +15,82 @@ import {
   sampleWorld,
 } from './terrain.js';
 import { createCarState, HANDLING_TUNES, stepCarPhysics, SURFACE_PARAMS } from './physics.js';
+import { SNAPPY_DASHES } from './dash.js';
 import { RallyAudio } from './audio.js';
 
-// Weather / lighting presets with real HDRI IBL intensity control
+// Weather / lighting presets with dramatic low alpine sun & HDRI IBL intensity control
 const WEATHER_MODES = [
   {
     id: 'day',
     label: 'ALPINE DAY',
-    useHdriBg: true,
-    envIntensity: 1.05,
-    skyTop: 0x3b6ca8,
-    skyBottom: 0xd9e8f6,
-    fogColor: 0xcfe0f0,
-    fogDensity: 0.0022,
-    sunColor: 0xfff5e4,
-    sunIntensity: 2.45,
-    sunPos: [120, 140, 80],
-    hemiSky: 0xdcecff,
-    hemiGround: 0x5c7288,
-    hemiIntensity: 0.95,
+    useHdriBg: false,
+    envIntensity: 1.15,
+    skyTop: 0x164a8a,
+    skyMid: 0x4c88c4,
+    skyBottom: 0xdcebf7,
+    fogColor: 0xc8ddef,
+    fogDensity: 0.00145,
+    sunColor: 0xfff0d4,
+    sunIntensity: 3.15,
+    sunPos: [165, 68, 92],
+    hemiSky: 0xcde4ff,
+    hemiGround: 0x4f6d96,
+    hemiIntensity: 0.66,
     headlightIntensity: 0.0,
     flareOpacity: 0.0,
-    snowCountSpeed: 1.0,
-    exposure: 1.02,
+    snowOpacity: 0.28,
+    snowSize: 0.28,
+    snowCountSpeed: 0.72,
+    exposure: 0.96,
+    cloudTint: 0xffffff,
   },
   {
     id: 'twilight',
     label: 'BLUE HOUR',
     useHdriBg: false,
-    envIntensity: 0.42,
-    skyTop: 0x0f2140,
-    skyBottom: 0xdc937a,
-    fogColor: 0x2b415f,
-    fogDensity: 0.0033,
-    sunColor: 0xffb182,
-    sunIntensity: 1.35,
-    sunPos: [-150, 42, -120],
-    hemiSky: 0x6f94c4,
-    hemiGround: 0x1c2b3e,
-    hemiIntensity: 0.58,
-    headlightIntensity: 38,
-    flareOpacity: 0.68,
+    envIntensity: 0.48,
+    skyTop: 0x0a1a38,
+    skyMid: 0x35507c,
+    skyBottom: 0xe68b6b,
+    fogColor: 0x2c3f5e,
+    fogDensity: 0.0026,
+    sunColor: 0xffa670,
+    sunIntensity: 1.75,
+    sunPos: [-165, 28, -110],
+    hemiSky: 0x678ec2,
+    hemiGround: 0x1a283d,
+    hemiIntensity: 0.50,
+    headlightIntensity: 48,
+    flareOpacity: 0.78,
+    snowOpacity: 0.65,
+    snowSize: 0.40,
     snowCountSpeed: 1.35,
-    exposure: 1.12,
+    exposure: 1.08,
+    cloudTint: 0xffc6a8,
   },
   {
     id: 'blizzard',
     label: 'BLIZZARD NIGHT',
     useHdriBg: false,
-    envIntensity: 0.22,
-    skyTop: 0x050b14,
-    skyBottom: 0x16263b,
-    fogColor: 0x111d2d,
-    fogDensity: 0.0056,
-    sunColor: 0x9abbe8,
-    sunIntensity: 0.50,
-    sunPos: [60, 110, -90],
-    hemiSky: 0x354d6e,
-    hemiGround: 0x0a111a,
+    envIntensity: 0.24,
+    skyTop: 0x040912,
+    skyMid: 0x0e1d33,
+    skyBottom: 0x1a2f4a,
+    fogColor: 0x101c2c,
+    fogDensity: 0.0046,
+    sunColor: 0x9ec4f5,
+    sunIntensity: 0.62,
+    sunPos: [70, 105, -90],
+    hemiSky: 0x385478,
+    hemiGround: 0x09101a,
     hemiIntensity: 0.34,
-    headlightIntensity: 78,
-    flareOpacity: 0.95,
-    snowCountSpeed: 2.2,
-    exposure: 1.22,
+    headlightIntensity: 88,
+    flareOpacity: 0.96,
+    snowOpacity: 0.85,
+    snowSize: 0.52,
+    snowCountSpeed: 2.25,
+    exposure: 1.18,
+    cloudTint: 0x4b6a8e,
   },
 ];
 
@@ -190,53 +203,103 @@ new RGBELoader().load(
   }
 );
 
-// Sky gradient dome (visible in Blue Hour / Blizzard Night and HDRI fallback)
+// Atmospheric Rayleigh sky dome with glowing sun disc, Mie halo & wispy alpine cirrus clouds
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide,
   depthWrite: false,
   uniforms: {
     topColor: { value: new THREE.Color(WEATHER_MODES[0].skyTop) },
+    midColor: { value: new THREE.Color(WEATHER_MODES[0].skyMid) },
     bottomColor: { value: new THREE.Color(WEATHER_MODES[0].skyBottom) },
+    sunDir: { value: new THREE.Vector3(...WEATHER_MODES[0].sunPos).normalize() },
+    sunColor: { value: new THREE.Color(WEATHER_MODES[0].sunColor) },
+    cloudTint: { value: new THREE.Color(WEATHER_MODES[0].cloudTint) },
   },
   vertexShader: `
-    varying vec3 vWorldPos;
+    varying vec3 vDir;
     void main() {
+      vDir = normalize(position);
       vec4 wp = modelMatrix * vec4(position, 1.0);
-      vWorldPos = wp.xyz;
       gl_Position = projectionMatrix * viewMatrix * wp;
     }
   `,
   fragmentShader: `
     uniform vec3 topColor;
+    uniform vec3 midColor;
     uniform vec3 bottomColor;
-    varying vec3 vWorldPos;
+    uniform vec3 sunDir;
+    uniform vec3 sunColor;
+    uniform vec3 cloudTint;
+    varying vec3 vDir;
+
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+        f.y
+      );
+    }
+    float fbm(vec2 p) {
+      float v = 0.0, a = 0.5;
+      for (int i = 0; i < 4; i++) {
+        v += a * vnoise(p);
+        p *= 2.07;
+        a *= 0.5;
+      }
+      return v;
+    }
+
     void main() {
-      float h = normalize(vWorldPos).y;
-      float t = smoothstep(-0.06, 0.58, h);
-      gl_FragColor = vec4(mix(bottomColor, topColor, t), 1.0);
+      vec3 d = normalize(vDir);
+      float h = clamp(d.y, -0.1, 1.0);
+      vec3 col = mix(bottomColor, midColor, smoothstep(-0.02, 0.24, h));
+      col = mix(col, topColor, smoothstep(0.18, 0.72, h));
+
+      // Subtle wind-swept alpine cirrus clouds fading cleanly near horizon
+      if (d.y > 0.03) {
+        vec2 cuv = d.xz / (d.y + 0.18) * 1.15;
+        float c = fbm(cuv + vec2(1.7, -0.8));
+        float streaks = fbm(cuv * vec2(0.65, 2.2) + vec2(c * 1.4, 0.3));
+        float cloud = smoothstep(0.50, 0.80, streaks) * smoothstep(0.03, 0.22, d.y) * (1.0 - smoothstep(0.65, 1.0, d.y) * 0.45);
+        col = mix(col, cloudTint, cloud * 0.36);
+      }
+
+      // Crisp solar disc + warm Mie atmospheric halo
+      float mu = max(dot(d, normalize(sunDir)), 0.0);
+      col += sunColor * pow(mu, 10.0) * 0.24;
+      col += sunColor * pow(mu, 72.0) * 0.45;
+      col += mix(sunColor, vec3(1.0), 0.7) * smoothstep(0.9985, 0.9996, mu) * 1.65;
+
+      gl_FragColor = vec4(col, 1.0);
     }
   `,
 });
-const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(780, 28, 18), skyMat);
+const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(860, 32, 20), skyMat);
 scene.add(skyMesh);
 
-// Lighting
-const hemiLight = new THREE.HemisphereLight(0xdcecff, 0x5c7288, 0.95);
+// Lighting (low dramatic alpine sun carving shadows across snowbanks and pines)
+const hemiLight = new THREE.HemisphereLight(0xcde4ff, 0x4f6d96, 0.66);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff5e4, 2.45);
-sunLight.position.set(120, 140, 80);
+const sunLight = new THREE.DirectionalLight(0xfff0d4, 3.15);
+sunLight.position.set(165, 68, 92);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(1024, 1024);
 sunLight.shadow.camera.near = 10;
-sunLight.shadow.camera.far = 220;
-const sBound = 28;
+sunLight.shadow.camera.far = 240;
+const sBound = 32;
 sunLight.shadow.camera.left = -sBound;
 sunLight.shadow.camera.right = sBound;
 sunLight.shadow.camera.top = sBound;
 sunLight.shadow.camera.bottom = -sBound;
 sunLight.shadow.bias = -0.0005;
-sunLight.shadow.normalBias = 0.03;
+sunLight.shadow.normalBias = 0.035;
 scene.add(sunLight);
 scene.add(sunLight.target);
 
@@ -291,9 +354,9 @@ function createIceTexture() {
   return tex;
 }
 
-// 1. PBR alpine snow valley terrain with rocky slope vertex tinting
+// 1. PBR alpine snow valley terrain with crisp sunlit-vs-shadow blue tinting & granite ridge blending
 function buildTerrain() {
-  const size = WORLD_RADIUS * 2.3;
+  const size = WORLD_RADIUS * 2.4;
   const segs = 128;
   const geom = new THREE.PlaneGeometry(size, size, segs, segs);
   geom.rotateX(-Math.PI / 2);
@@ -306,16 +369,18 @@ function buildTerrain() {
   }
   geom.computeVertexNormals();
 
-  // Slope-aware snow-to-granite blending (flat = sparkling snow, steep ridges = cold Rockies rock)
   const norm = geom.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
     const y = pos.getY(i);
     const ny = norm.getY(i);
-    const rockMix = Math.max(0, Math.min(1, (0.88 - ny) * 4.5 + (y - 24) * 0.025));
-    const r = 0.96 * (1 - rockMix) + 0.34 * rockMix;
-    const g = 0.98 * (1 - rockMix) + 0.39 * rockMix;
-    const b = 1.00 * (1 - rockMix) + 0.46 * rockMix;
+    const rockMix = Math.max(0, Math.min(1, (0.86 - ny) * 4.2 + (y - 26) * 0.02));
+    const macro = 0.94 + Math.sin(x * 0.032) * Math.cos(z * 0.028) * 0.06;
+    const r = 0.92 * macro * (1 - rockMix) + 0.30 * rockMix;
+    const g = 0.96 * macro * (1 - rockMix) + 0.36 * rockMix;
+    const b = 1.00 * (1 - rockMix) + 0.45 * rockMix;
     colors[i * 3] = r;
     colors[i * 3 + 1] = g;
     colors[i * 3 + 2] = b;
@@ -326,10 +391,10 @@ function buildTerrain() {
     vertexColors: true,
     map: snowDiff,
     normalMap: snowNor,
-    normalScale: new THREE.Vector2(0.85, 0.85),
+    normalScale: new THREE.Vector2(1.4, 1.4),
     roughnessMap: snowRough,
-    roughness: 0.78,
-    metalness: 0.02,
+    roughness: 0.72,
+    metalness: 0.04,
     envMapIntensity: 0.0,
   });
   const mesh = new THREE.Mesh(geom, mat);
@@ -337,13 +402,17 @@ function buildTerrain() {
   scene.add(mesh);
 }
 
-// 2. Smooth extruded UV-mapped asphalt ribbon road mesh (kills jagged grid-colored road edges!)
+// 2. Smooth extruded wet-asphalt ribbon + plowed snowbank berms + painted road lines + corner chevrons
 function buildAsphaltRoadRibbon() {
   const n = ROAD_SAMPLES.length;
   const halfW = ROAD_HALF_WIDTH + 0.3;
   const positions = [];
   const uvs = [];
   const indices = [];
+  const bermPos = [];
+  const bermUvs = [];
+  const bermCols = [];
+  const bermIdx = [];
   let distAcc = 0;
 
   for (let i = 0; i <= n; i++) {
@@ -354,17 +423,35 @@ function buildAsphaltRoadRibbon() {
     }
     const rx = s.tz;
     const rz = -s.tx;
-    // Slight crown + banked shoulder skirt sunk slightly at outer lip
+    // Wet crowned road profile
     const rowPts = [
-      [-halfW - 2.6, -0.35, 0.0],
-      [-halfW, 0.06, 0.14],
-      [0.0, 0.12, 0.50],
-      [halfW, 0.06, 0.86],
-      [halfW + 2.6, -0.35, 1.0],
+      [-halfW - 0.55, -0.08, 0.0],
+      [-halfW, 0.06, 0.12],
+      [0.0, 0.125, 0.50],
+      [halfW, 0.06, 0.88],
+      [halfW + 0.55, -0.08, 1.0],
     ];
     for (const [lat, dy, u] of rowPts) {
       positions.push(s.x + rx * lat, s.y + dy, s.z + rz * lat);
-      uvs.push(u * 1.4, distAcc * 0.14);
+      uvs.push(u * 1.4, distAcc * 0.16);
+    }
+
+    // Mounded plowed snowbank berms flanking both road edges (left = 0..3, right = 4..7)
+    const drift = Math.sin(i * 0.42) * 0.14;
+    const bermRow = [
+      [-halfW - 3.6, -0.30, 0.0, 0.86, 0.91, 0.98],
+      [-halfW - 1.7, 0.52 + drift, 0.45, 0.98, 0.99, 1.0],
+      [-halfW - 0.3, 0.18, 0.82, 0.84, 0.88, 0.95],
+      [-halfW + 0.4, -0.10, 1.0, 0.68, 0.72, 0.79],
+      [halfW - 0.4, -0.10, 0.0, 0.68, 0.72, 0.79],
+      [halfW + 0.3, 0.18, 0.18, 0.84, 0.88, 0.95],
+      [halfW + 1.7, 0.52 - drift, 0.55, 0.98, 0.99, 1.0],
+      [halfW + 3.6, -0.30, 1.0, 0.86, 0.91, 0.98],
+    ];
+    for (const [lat, dy, u, r, g, b] of bermRow) {
+      bermPos.push(s.x + rx * lat, s.y + dy, s.z + rz * lat);
+      bermUvs.push(u * 1.6, distAcc * 0.18);
+      bermCols.push(r, g, b);
     }
   }
 
@@ -377,6 +464,15 @@ function buildAsphaltRoadRibbon() {
       const d = c + 1;
       indices.push(a, c, b, b, c, d);
     }
+    for (const base of [0, 4]) {
+      for (let j = 0; j < 3; j++) {
+        const a = i * 8 + base + j;
+        const b = a + 1;
+        const c = (i + 1) * 8 + base + j;
+        const d = c + 1;
+        bermIdx.push(a, c, b, b, c, d);
+      }
+    }
   }
 
   const geo = new THREE.BufferGeometry();
@@ -385,15 +481,16 @@ function buildAsphaltRoadRibbon() {
   geo.setIndex(indices);
   geo.computeVertexNormals();
 
+  // Deeper wet-cold mountain asphalt with crisp specular gleam
   const roadMat = new THREE.MeshStandardMaterial({
     map: roadDiff,
     normalMap: roadNor,
-    normalScale: new THREE.Vector2(1.25, 1.25),
+    normalScale: new THREE.Vector2(1.65, 1.65),
     roughnessMap: roadRough,
-    roughness: 0.56,
-    metalness: 0.12,
-    envMapIntensity: 1.25,
-    color: 0xaab4c0,
+    roughness: 0.42,
+    metalness: 0.18,
+    envMapIntensity: 1.55,
+    color: 0x5d6978,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -2,
@@ -402,21 +499,107 @@ function buildAsphaltRoadRibbon() {
   roadMesh.receiveShadow = true;
   scene.add(roadMesh);
 
-  // Subtle dashed alpine center stripe hovering cleanly above the plowed road crown
-  const stripeMat = new THREE.MeshBasicMaterial({ color: 0xe6e4d2, transparent: true, opacity: 0.72, depthWrite: false });
-  const stripeGeo = new THREE.PlaneGeometry(0.28, 3.6);
-  stripeGeo.rotateX(-Math.PI / 2);
-  const dashes = new THREE.InstancedMesh(stripeGeo, stripeMat, Math.floor(n / 2));
+  const bermGeo = new THREE.BufferGeometry();
+  bermGeo.setAttribute('position', new THREE.Float32BufferAttribute(bermPos, 3));
+  bermGeo.setAttribute('uv', new THREE.Float32BufferAttribute(bermUvs, 2));
+  bermGeo.setAttribute('color', new THREE.Float32BufferAttribute(bermCols, 3));
+  bermGeo.setIndex(bermIdx);
+  bermGeo.computeVertexNormals();
+  const bermMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    map: snowDiff,
+    normalMap: snowNor,
+    normalScale: new THREE.Vector2(1.1, 1.1),
+    roughness: 0.74,
+    envMapIntensity: 0.0,
+  });
+  const bermMesh = new THREE.Mesh(bermGeo, bermMat);
+  bermMesh.receiveShadow = true;
+  scene.add(bermMesh);
+
+  // Warm amber dashed alpine centerline + crisp white outer edge lines (2 draw calls total!)
+  const centerMat = new THREE.MeshBasicMaterial({
+    color: 0xf6c957,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+  });
+  const centerGeo = new THREE.PlaneGeometry(0.24, 3.8);
+  centerGeo.rotateX(-Math.PI / 2);
+  const dashes = new THREE.InstancedMesh(centerGeo, centerMat, Math.floor(n / 2));
+
+  const edgeMat = new THREE.MeshBasicMaterial({
+    color: 0xeef5fc,
+    transparent: true,
+    opacity: 0.88,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+  });
+  const edgeGeo = new THREE.PlaneGeometry(0.22, 4.4);
+  edgeGeo.rotateX(-Math.PI / 2);
+  const edges = new THREE.InstancedMesh(edgeGeo, edgeMat, n * 2);
+
   const dum = new THREE.Object3D();
   let di = 0;
-  for (let i = 0; i < n && di < dashes.count; i += 2) {
+  let ei = 0;
+  for (let i = 0; i < n; i++) {
     const s = ROAD_SAMPLES[i];
-    dum.position.set(s.x, s.y + 0.145, s.z);
-    dum.rotation.set(0, Math.atan2(s.tx, s.tz), 0);
-    dum.updateMatrix();
-    dashes.setMatrixAt(di++, dum.matrix);
+    const yaw = Math.atan2(s.tx, s.tz);
+    if (i % 2 === 0 && di < dashes.count) {
+      dum.position.set(s.x, s.y + 0.175, s.z);
+      dum.rotation.set(0, yaw, 0);
+      dum.scale.setScalar(1);
+      dum.updateMatrix();
+      dashes.setMatrixAt(di++, dum.matrix);
+    }
+    const rx = s.tz, rz = -s.tx;
+    for (const side of [-1, 1]) {
+      dum.position.set(s.x + rx * side * (halfW - 0.55), s.y + 0.125, s.z + rz * side * (halfW - 0.55));
+      dum.rotation.set(0, yaw, 0);
+      dum.scale.setScalar(1);
+      dum.updateMatrix();
+      edges.setMatrixAt(ei++, dum.matrix);
+    }
   }
-  scene.add(dashes);
+  scene.add(dashes, edges);
+
+  // Reflective crimson/white rally chevron boards on sharper bends (1 draw call!)
+  const chevCanvas = document.createElement('canvas');
+  chevCanvas.width = 64; chevCanvas.height = 64;
+  const cg = chevCanvas.getContext('2d');
+  cg.fillStyle = '#d93829'; cg.fillRect(0, 0, 64, 64);
+  cg.fillStyle = '#f8fbff';
+  cg.beginPath(); cg.moveTo(16, 4); cg.lineTo(36, 4); cg.lineTo(54, 32); cg.lineTo(36, 60); cg.lineTo(16, 60); cg.lineTo(34, 32); cg.closePath(); cg.fill();
+  const chevTex = new THREE.CanvasTexture(chevCanvas);
+  chevTex.colorSpace = THREE.SRGBColorSpace;
+  const chevGeo = new THREE.BoxGeometry(0.95, 0.72, 0.10);
+  const chevMat = new THREE.MeshStandardMaterial({ map: chevTex, emissive: 0x3b0b08, roughness: 0.35, envMapIntensity: 0.4 });
+  const chevMats = [];
+  for (let i = 0; i < n; i += 4) {
+    const p = ROAD_SAMPLES[(i - 2 + n) % n];
+    const s = ROAD_SAMPLES[i];
+    const nx = ROAD_SAMPLES[(i + 2) % n];
+    const cross = (s.tx * nx.tz - s.tz * nx.tx) + (p.tx * s.tz - p.tz * s.tx);
+    if (Math.abs(cross) > 0.045) {
+      const side = cross > 0 ? -1 : 1;
+      const rx = s.tz, rz = -s.tx;
+      dum.position.set(s.x + rx * side * (halfW + 2.3), s.y + 1.25, s.z + rz * side * (halfW + 2.3));
+      dum.rotation.set(0, Math.atan2(-s.tx, -s.tz) + (side > 0 ? 0.25 : -0.25), 0);
+      dum.scale.setScalar(1);
+      dum.updateMatrix();
+      chevMats.push(dum.matrix.clone());
+    }
+  }
+  if (chevMats.length) {
+    const chevInst = new THREE.InstancedMesh(chevGeo, chevMat, chevMats.length);
+    chevMats.forEach((m, idx) => chevInst.setMatrixAt(idx, m));
+    scene.add(chevInst);
+  }
 }
 
 // 3. Glossy HDRI-reflective frozen glacial lake with ice cracks
@@ -429,10 +612,10 @@ function buildFrozenLakeOverlay() {
     map: iceTex,
     color: 0x9cd8f5,
     roughness: 0.08,
-    metalness: 0.25,
-    envMapIntensity: 1.65,
+    metalness: 0.28,
+    envMapIntensity: 1.75,
     transparent: true,
-    opacity: 0.86,
+    opacity: 0.88,
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.set(LAKE_CENTER.x, LAKE_Y + 0.10, LAKE_CENTER.z);
@@ -440,52 +623,93 @@ function buildFrozenLakeOverlay() {
   scene.add(mesh);
 }
 
-// 4. Jagged Canadian Rockies massifs with seamless granite-to-snow elevation blending (no flat cone seams!)
+// 4. Continuous panoramic 360° Canadian Rockies ridged amphitheater (zero giant cones!)
+function buildMountainRangeLayer(rInner, rOuter, radialSegs, heightScale, baseY, seed, rockRgb, snowRgb, sunFade) {
+  const rings = 14;
+  const positions = [];
+  const colors = [];
+  const indices = [];
+
+  const ridgeHeight = (ang, radialT) => {
+    const n1 = 1 - Math.abs(Math.sin(ang * 3.0 + seed * 1.3));
+    const n2 = 1 - Math.abs(Math.sin(ang * 7.0 - seed * 2.1 + 0.7));
+    const n3 = 1 - Math.abs(Math.sin(ang * 13.0 + seed * 0.8 + radialT * 1.8));
+    const n4 = Math.sin(ang * 23.0 + radialT * 4.5 + seed) * 0.5 + 0.5;
+    const n5 = 1 - Math.abs(Math.sin(ang * 31.0 - radialT * 5.2 + seed * 1.9));
+    const ridgeProfile = Math.pow(n1, 1.3) * 0.42 + Math.pow(n2, 1.6) * 0.26 + n3 * 0.14 + n4 * 0.09 + n5 * 0.09;
+    // Broad natural saddle profile peaking sharply along the crest spine (~0.64)
+    const crestEnv = Math.sin(Math.pow(radialT, 0.78) * Math.PI);
+    const spine = Math.exp(-Math.pow((radialT - 0.62) / 0.28, 2));
+    return Math.max(0, (crestEnv * 0.65 + spine * 0.52) * ridgeProfile * heightScale);
+  };
+
+  for (let i = 0; i <= radialSegs; i++) {
+    const ang = (i / radialSegs) * Math.PI * 2;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    for (let j = 0; j <= rings; j++) {
+      const rt = j / rings;
+      const r = rInner + (rOuter - rInner) * rt;
+      const h = baseY + ridgeHeight(ang, rt) - (rt === 0 ? 12 : 0) - (rt === 1 ? 26 : 0);
+      positions.push(ca * r, h, sa * r);
+    }
+  }
+
+  for (let i = 0; i < radialSegs; i++) {
+    for (let j = 0; j < rings; j++) {
+      const a = i * (rings + 1) + j;
+      const b = a + 1;
+      const c = (i + 1) * (rings + 1) + j;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  // Shade peaks realistically from computed surface normals: exposed slate granite cliffs vs sunlit snow ledges
+  const posAttr = geo.attributes.position;
+  const normAttr = geo.attributes.normal;
+  for (let v = 0; v < posAttr.count; v++) {
+    const y = posAttr.getY(v);
+    const ny = Math.max(0, normAttr.getY(v));
+    const nx = normAttr.getX(v), nz = normAttr.getZ(v);
+    const hNorm = Math.max(0, Math.min(1, (y - baseY) / heightScale));
+    const sunDot = Math.max(0, nx * 0.72 + ny * 0.56 + nz * 0.40);
+    const strata = Math.sin(y * 0.14 + Math.atan2(nz, nx) * 3.0) * 0.08;
+    const snowMask = Math.max(0, Math.min(1, (ny - 0.76 + strata) * 4.2 + (hNorm - 0.52) * 1.45));
+    // Cool glacial blue ambient tint in shadowed crevices + warm sun sheen on east ridges
+    const shade = 0.72 + sunDot * 0.34;
+    const baseR = rockRgb[0] * (1 - snowMask) + snowRgb[0] * snowMask;
+    const baseG = rockRgb[1] * (1 - snowMask) + snowRgb[1] * snowMask;
+    const baseB = rockRgb[2] * (1 - snowMask) + snowRgb[2] * snowMask;
+    const haze = sunFade * (1 - hNorm * 0.38);
+    colors.push(
+      Math.min(1, (baseR * shade) * (1 - haze) + 0.76 * haze),
+      Math.min(1, (baseG * shade) * (1 - haze) + 0.85 * haze),
+      Math.min(1, (baseB * shade + (1 - sunDot) * 0.08) * (1 - haze) + 0.94 * haze)
+    );
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.92,
+    metalness: 0.02,
+    envMapIntensity: 0.0,
+    side: THREE.DoubleSide,
+  });
+  return new THREE.Mesh(geo, mat);
+}
+
 function buildMountainRing() {
   const group = new THREE.Group();
-  const peakMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    map: rockDiff,
-    normalMap: rockNor,
-    normalScale: new THREE.Vector2(1.2, 1.2),
-    roughness: 0.88,
-    envMapIntensity: 0.0,
-  });
-
-  for (let i = 0; i < 24; i++) {
-    const ang = (i / 24) * Math.PI * 2;
-    const dist = 340 + Math.sin(i * 3.7) * 44;
-    const height = 105 + (Math.sin(i * 2.1) * 0.5 + 0.5) * 115;
-    const radius = 105 + (Math.cos(i * 1.7) * 0.5 + 0.5) * 58;
-
-    const geo = new THREE.CylinderGeometry(4 + (i % 3) * 3, radius, height, 14, 6, false);
-    const pos = geo.attributes.position;
-    const cols = new Float32Array(pos.count * 3);
-    for (let v = 0; v < pos.count; v++) {
-      let x = pos.getX(v);
-      let y = pos.getY(v);
-      let z = pos.getZ(v);
-      const t = (y + height * 0.5) / height; // 0=base, 1=peak
-      const ridgeNoise = 1.0 + Math.sin(Math.atan2(z, x) * 5.0 + i * 1.7) * 0.16 * (1 - t * 0.5) + Math.cos(t * 7.0 + i) * 0.08;
-      x *= ridgeNoise;
-      z *= ridgeNoise;
-      pos.setXYZ(v, x, y, z);
-
-      // Smooth noisy snowline transitioning seamlessly from dark alpine granite -> bright snow
-      const snowLine = 0.40 + Math.sin(Math.atan2(z, x) * 4.0 + i * 0.9) * 0.11;
-      const snowMix = Math.max(0, Math.min(1, (t - snowLine) / 0.22));
-      cols[v * 3] = 0.36 * (1 - snowMix) + 0.94 * snowMix;
-      cols[v * 3 + 1] = 0.40 * (1 - snowMix) + 0.96 * snowMix;
-      cols[v * 3 + 2] = 0.47 * (1 - snowMix) + 1.00 * snowMix;
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    geo.computeVertexNormals();
-
-    const peak = new THREE.Mesh(geo, peakMat);
-    peak.position.set(Math.cos(ang) * dist, height * 0.26 - 18, Math.sin(ang) * dist);
-    peak.rotation.y = i * 1.1;
-    group.add(peak);
-  }
+  // Near forested foothills shoulder ring
+  group.add(buildMountainRangeLayer(275, 430, 144, 118, -6, 1.4, [0.22, 0.28, 0.34], [0.90, 0.94, 0.99], 0.14));
+  // Towering distant snow-draped Rockies massif with aerial haze
+  group.add(buildMountainRangeLayer(410, 680, 180, 228, -4, 4.7, [0.26, 0.34, 0.45], [0.95, 0.97, 1.0], 0.30));
   scene.add(group);
 }
 
@@ -621,7 +845,7 @@ function populateProps(templates = {}) {
   const pineMats = [];
   const boulderMats = [];
   let placed = 0;
-  for (let attempt = 0; attempt < 1500 && placed < 220; attempt++) {
+  for (let attempt = 0; attempt < 2200 && placed < 300; attempt++) {
     const a = rand() * Math.PI * 2;
     const r = 24 + Math.pow(rand(), 0.72) * (WORLD_RADIUS - 56);
     const x = Math.cos(a) * r;
@@ -690,18 +914,22 @@ function makeFlare(tex, scale, pos) {
   carBodyPivot.add(sp);
   return sp;
 }
+const dashFlares = [];
+const cyanFlareTex = createGlowTex('rgba(220,250,255,0.98)', 'rgba(92,205,255,0.52)');
 headFlares.push(makeFlare(whiteFlareTex, 1.35, [0.52, 0.58, 2.15]), makeFlare(whiteFlareTex, 1.35, [-0.52, 0.58, 2.15]));
-tailFlares.push(makeFlare(redFlareTex, 1.15, [0.58, 0.72, -2.16]), makeFlare(redFlareTex, 1.15, [-0.58, 0.72, -2.16]));
+tailFlares.push(makeFlare(redFlareTex, 1.25, [0.58, 0.72, -2.16]), makeFlare(redFlareTex, 1.25, [-0.58, 0.72, -2.16]));
+dashFlares.push(makeFlare(cyanFlareTex, 0.85, [0.36, 0.34, -2.28]), makeFlare(cyanFlareTex, 0.85, [-0.36, 0.34, -2.28]));
+dashFlares.forEach((f) => { f.material.opacity = 0; });
 
 function preserveCarExtras() {
   carBodyPivot.clear();
-  carBodyPivot.add(headlightL, headlightL.target, headlightR, headlightR.target, ...headFlares, ...tailFlares);
+  carBodyPivot.add(headlightL, headlightL.target, headlightR, headlightR.target, ...headFlares, ...tailFlares, ...dashFlares);
 }
 
 function attachFallbackCar() {
   const body = new THREE.Mesh(
     new THREE.BoxGeometry(1.9, 0.65, 4.2),
-    new THREE.MeshStandardMaterial({ color: 0xc92222, metalness: 0.65, roughness: 0.22 })
+    new THREE.MeshStandardMaterial({ color: 0xb0111b, metalness: 0.68, roughness: 0.18 })
   );
   body.position.y = 0.62;
   body.castShadow = true;
@@ -731,11 +959,15 @@ gltfLoader.load(
             m.opacity = 0.42;
             m.roughness = 0.04;
             m.depthWrite = false;
-            m.envMapIntensity = 2.1;
+            m.envMapIntensity = 2.2;
           } else if (mname.includes('Crimson') || mname.includes('RallyPaint')) {
-            m.envMapIntensity = 1.65;
+            // Deepen metallic racing crimson so it pops richly under ACES Filmic sunlight
+            m.color.setHex(0xb8101c);
+            m.metalness = 0.62;
+            m.roughness = 0.19;
+            m.envMapIntensity = 1.9;
           } else if (mname.includes('Gold') || mname.includes('Alloy') || mname.includes('Rotor')) {
-            m.envMapIntensity = 1.5;
+            m.envMapIntensity = 1.6;
           }
         }
       }
@@ -777,7 +1009,9 @@ gltfLoader.load(
                 sharedBoughMat = new THREE.MeshLambertMaterial({
                   name: n.material.name,
                   map: n.material.map,
-                  alphaTest: 0.34,
+                  color: 0xe6f2ee,
+                  emissive: 0x0e231c,
+                  alphaTest: 0.22,
                   side: THREE.DoubleSide,
                 });
               }
@@ -872,16 +1106,198 @@ const snowGeo = new THREE.BufferGeometry();
 snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
 const snowPoints = new THREE.Points(
   snowGeo,
-  new THREE.PointsMaterial({ color: 0xf4f9ff, map: softParticleTex, size: 0.54, transparent: true, opacity: 0.80, depthWrite: false })
+  new THREE.PointsMaterial({ color: 0xf4f9ff, map: softParticleTex, size: 0.28, transparent: true, opacity: 0.28, depthWrite: false })
 );
 scene.add(snowPoints);
+
+// Diagnostic error ring buffer & Q/q screenshot recorder (works even inside sandboxed iframes!)
+const errorLog = [];
+const captures = [];
+let shotQueued = false;
+let shotFlashTimer = 0;
+let shotToastTimer = 0;
+let fpsEst = 60;
+const btnShot = document.getElementById('btn-shot');
+const btnShotsTray = document.getElementById('btn-shots-tray');
+const shotFlash = document.getElementById('shot-flash');
+const shotToast = document.getElementById('shot-toast');
+const shotDrawer = document.getElementById('shot-drawer');
+const btnShotClose = document.getElementById('btn-shot-close');
+const shotList = document.getElementById('shot-list');
+
+function pushError(kind, msg) {
+  const clean = String(msg || 'Unknown error').slice(0, 220);
+  errorLog.push({ t: new Date().toISOString().slice(11, 23), kind, msg: clean });
+  if (errorLog.length > 12) errorLog.shift();
+}
+window.addEventListener('error', (e) => pushError('error', `${e.message || 'JS Error'} @ ${e.filename || ''}:${e.lineno || 0}`));
+window.addEventListener('unhandledrejection', (e) => pushError('promise', e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+const origConsoleError = console.error.bind(console);
+console.error = (...args) => {
+  try { pushError('console', args.map((a) => (a && a.message ? a.message : String(a))).join(' ')); } catch {}
+  origConsoleError(...args);
+};
+
+let lastShotMs = 0;
+function requestBugShot() {
+  const now = performance.now();
+  if (now - lastShotMs < 550) return;
+  lastShotMs = now;
+  shotQueued = true;
+}
+
+function captureBugShotNow() {
+  const ts = new Date();
+  const stamp = ts.toISOString().replace(/[:.]/g, '-');
+  const glCanvas = renderer.domElement;
+  const out = document.createElement('canvas');
+  const barH = errorLog.length ? 68 : 42;
+  out.width = glCanvas.width || 1280;
+  out.height = (glCanvas.height || 720) + barH;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#09111d';
+  ctx.fillRect(0, 0, out.width, out.height);
+  try { ctx.drawImage(glCanvas, 0, 0); } catch (e) { pushError('capture', e.message); }
+
+  const groundY = sampleWorld(car.x, car.z).height;
+  const airH = Math.max(0, car.y - groundY);
+  const report = {
+    time: ts.toISOString(),
+    started,
+    pos: [Number(car.x.toFixed(2)), Number(car.y.toFixed(2)), Number(car.z.toFixed(2))],
+    headingDeg: Math.round((car.heading * 180) / Math.PI),
+    speedKmh: car.speedKmh,
+    gear: car.gear,
+    surface: car.surface,
+    airtimeM: Number(airH.toFixed(2)),
+    weather: WEATHER_MODES[weatherIdx].id,
+    tune: tuneKey,
+    dash: car.dashState ? car.dashState.variantId : 'none',
+    cam: CAMERA_MODES[camIdx],
+    fps: Math.round(fpsEst),
+    calls: renderer.info.render.calls,
+    tris: renderer.info.render.triangles,
+    errors: errorLog.slice(-4),
+  };
+
+  // Burn telemetry + latest errors straight onto PNG so sharing the screenshot reveals everything
+  const y0 = out.height - barH;
+  ctx.fillStyle = errorLog.length ? 'rgba(65, 14, 14, 0.96)' : 'rgba(10, 19, 32, 0.96)';
+  ctx.fillRect(0, y0, out.width, barH);
+  ctx.fillStyle = '#7fd4f5';
+  const fs = Math.max(11, Math.min(14, Math.floor(out.width / 82)));
+  ctx.font = `bold ${fs}px monospace`;
+  const line1 = `[Q] ${report.time.slice(11, 19)} | ${report.speedKmh} km/h G${report.gear} | pos(${report.pos.join(',')}) | ${report.surface} air=${report.airtimeM}m | ${report.weather}/${report.tune}/${report.dash}/${report.cam} | ${report.fps}fps ${report.calls}dc ${report.tris}t | err=${errorLog.length}`;
+  ctx.fillText(line1, 10, y0 + fs + 9);
+  if (errorLog.length) {
+    ctx.fillStyle = '#ff988c';
+    const eLine = `ERR: ${errorLog.slice(-2).map((e) => `${e.kind}:${e.msg}`).join('  ||  ')}`;
+    ctx.fillText(eLine.slice(0, Math.floor((out.width - 20) / (fs * 0.6))), 10, y0 + fs * 2 + 18);
+  }
+
+  const filename = `gfe_bugshot_${stamp}.png`;
+  const finalizeCapture = (blobUrl) => {
+    const entry = { filename, url: blobUrl, report };
+    captures.unshift(entry);
+    if (captures.length > 6) {
+      const dropped = captures.pop();
+      if (dropped && dropped.url && dropped.url.startsWith('blob:')) {
+        try { URL.revokeObjectURL(dropped.url); } catch {}
+      }
+    }
+
+    if (btnShotsTray) {
+      btnShotsTray.classList.remove('hidden');
+      btnShotsTray.textContent = `SHOTS (${captures.length})`;
+    }
+    renderShotTray();
+
+    if (blobUrl) {
+      try {
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } catch {}
+    }
+
+    if (shotFlash) { shotFlash.classList.remove('hidden'); shotFlash.style.opacity = '1'; shotFlashTimer = 0.22; }
+    if (shotToast) {
+      shotToast.textContent = `CAPTURED [Q] #${captures.length} · ${errorLog.length} ERR`;
+      shotToast.classList.remove('hidden');
+      shotToastTimer = 1.8;
+    }
+  };
+
+  if (out.toBlob) {
+    out.toBlob((blob) => {
+      const blobUrl = blob ? URL.createObjectURL(blob) : '';
+      finalizeCapture(blobUrl);
+    }, 'image/png');
+  } else {
+    finalizeCapture('');
+  }
+}
+
+function renderShotTray() {
+  if (!shotList) return;
+  shotList.innerHTML = '';
+  captures.forEach((cap) => {
+    const card = document.createElement('div');
+    card.className = 'shot-card';
+    if (cap.url) {
+      const img = document.createElement('img');
+      img.src = cap.url;
+      img.alt = cap.filename;
+      card.appendChild(img);
+    }
+    const meta = document.createElement('div');
+    meta.className = cap.report.errors.length ? 'shot-meta has-err' : 'shot-meta';
+    meta.textContent = `${cap.report.time.slice(11, 19)} · ${cap.report.speedKmh}km/h · ${cap.report.surface} · ${cap.report.dash} · ${cap.report.calls}dc · ${cap.report.errors.length} err${cap.report.errors.length ? ': ' + cap.report.errors[cap.report.errors.length - 1].msg : ''}`;
+    card.appendChild(meta);
+
+    const actions = document.createElement('div');
+    actions.className = 'shot-actions';
+    if (cap.url) {
+      const dl = document.createElement('a');
+      dl.href = cap.url;
+      dl.download = cap.filename;
+      dl.className = 'hud-btn';
+      dl.textContent = 'SAVE PNG';
+      actions.appendChild(dl);
+    }
+    const cp = document.createElement('button');
+    cp.type = 'button';
+    cp.className = 'hud-btn';
+    cp.textContent = 'COPY JSON';
+    cp.addEventListener('click', () => {
+      const txt = JSON.stringify(cap.report, null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => { cp.textContent = 'COPIED'; setTimeout(() => { cp.textContent = 'COPY JSON'; }, 1200); }).catch(() => {});
+      }
+    });
+    actions.appendChild(cp);
+    card.appendChild(actions);
+    shotList.appendChild(card);
+  });
+}
+
+if (btnShot) btnShot.addEventListener('click', requestBugShot);
+if (btnShotsTray) btnShotsTray.addEventListener('click', () => shotDrawer && shotDrawer.classList.toggle('hidden'));
+if (btnShotClose) btnShotClose.addEventListener('click', () => shotDrawer && shotDrawer.classList.add('hidden'));
 
 // Weather updater
 function applyWeather(idx) {
   weatherIdx = ((idx % WEATHER_MODES.length) + WEATHER_MODES.length) % WEATHER_MODES.length;
   const w = WEATHER_MODES[weatherIdx];
   skyMat.uniforms.topColor.value.setHex(w.skyTop);
+  skyMat.uniforms.midColor.value.setHex(w.skyMid);
   skyMat.uniforms.bottomColor.value.setHex(w.skyBottom);
+  skyMat.uniforms.sunDir.value.set(...w.sunPos).normalize();
+  skyMat.uniforms.sunColor.value.setHex(w.sunColor);
+  skyMat.uniforms.cloudTint.value.setHex(w.cloudTint);
   if (hdriEnvTex) {
     scene.environment = hdriEnvTex;
     scene.environmentIntensity = w.envIntensity;
@@ -901,6 +1317,8 @@ function applyWeather(idx) {
   headlightL.intensity = w.headlightIntensity;
   headlightR.intensity = w.headlightIntensity;
   headFlares.forEach((f) => { f.material.opacity = w.flareOpacity; });
+  snowPoints.material.opacity = w.snowOpacity;
+  snowPoints.material.size = w.snowSize;
   renderer.toneMappingExposure = w.exposure;
   btnWeather.textContent = w.label;
 }
@@ -913,7 +1331,12 @@ let jumpQueued = false;
 
 window.addEventListener('keydown', (e) => {
   const code = e.code;
+  const kLow = (e.key || '').toLowerCase();
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) e.preventDefault();
+  if ((code === 'KeyQ' || kLow === 'q') && !e.repeat) {
+    requestBugShot();
+    return;
+  }
   if (code === 'KeyJ' && !keys.has('KeyJ')) jumpQueued = true;
   keys.add(code);
   if (!started && (code === 'Enter' || code === 'Space')) startGame();
@@ -1102,24 +1525,24 @@ function updateCamera(dt) {
   const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
   const mode = CAMERA_MODES[camIdx];
   if (mode === 'CHASE') {
-    const dist = 7.8 + Math.min(2.2, car.speed * 0.04);
-    camPosTarget.set(car.x - fx * dist, car.y + 3.1, car.z - fz * dist);
-    camLookTarget.set(car.x + fx * 6.5, car.y + 1.2, car.z + fz * 6.5);
+    const dist = 5.9 + Math.min(1.6, car.speed * 0.032);
+    camPosTarget.set(car.x - fx * dist, car.y + 2.22, car.z - fz * dist);
+    camLookTarget.set(car.x + fx * 8.0, car.y + 1.25, car.z + fz * 8.0);
   } else if (mode === 'RALLY') {
-    camPosTarget.set(car.x - fx * 5.6, car.y + 2.15, car.z - fz * 5.6);
-    camLookTarget.set(car.x + fx * 7.5, car.y + 1.0, car.z + fz * 7.5);
+    camPosTarget.set(car.x - fx * 5.0, car.y + 1.85, car.z - fz * 5.0);
+    camLookTarget.set(car.x + fx * 8.5, car.y + 1.05, car.z + fz * 8.5);
   } else if (mode === 'HOOD') {
     camPosTarget.set(car.x + fx * 0.92, car.y + 1.46 + car.heave * 0.5, car.z + fz * 0.92);
     camLookTarget.set(car.x + fx * 18.0, car.y + 1.18, car.z + fz * 18.0);
   } else {
     orbitAngle += dt * 0.35;
-    camPosTarget.set(car.x + Math.sin(orbitAngle) * 8.4, car.y + 3.1, car.z + Math.cos(orbitAngle) * 8.4);
+    camPosTarget.set(car.x + Math.sin(orbitAngle) * 7.8, car.y + 2.8, car.z + Math.cos(orbitAngle) * 7.8);
     camLookTarget.set(car.x, car.y + 0.95, car.z);
   }
-  const smooth = mode === 'HOOD' ? 1 - Math.exp(-24 * dt) : 1 - Math.exp(-7.5 * dt);
+  const smooth = mode === 'HOOD' ? 1 - Math.exp(-24 * dt) : 1 - Math.exp(-8.0 * dt);
   camera.position.lerp(camPosTarget, smooth);
   camera.lookAt(camLookTarget);
-  const targetFov = 58 + Math.min(18, car.speed * 0.32) + (car.boosting ? 8 : 0);
+  const targetFov = 56 + Math.min(18, car.speed * 0.32) + (car.boosting ? 9 : 0);
   camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-6 * dt));
   camera.updateProjectionMatrix();
 }
@@ -1127,8 +1550,20 @@ function updateCamera(dt) {
 let lastTime = performance.now();
 function animate(now) {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  const rawDt = (now - lastTime) / 1000;
+  const dt = Math.min(0.05, Math.max(0.001, rawDt));
   lastTime = now;
+  fpsEst += ((1 / Math.max(0.005, rawDt)) - fpsEst) * 0.08;
+
+  if (shotFlashTimer > 0) {
+    shotFlashTimer -= dt;
+    if (shotFlash && shotFlashTimer <= 0) shotFlash.classList.add('hidden');
+    else if (shotFlash) shotFlash.style.opacity = String(Math.max(0, shotFlashTimer / 0.22));
+  }
+  if (shotToastTimer > 0) {
+    shotToastTimer -= dt;
+    if (shotToast && shotToastTimer <= 0) shotToast.classList.add('hidden');
+  }
 
   if (started) {
     stepCarPhysics(car, getInput(), dt, tuneKey);
@@ -1154,12 +1589,18 @@ function animate(now) {
   if (wheels.rl) wheels.rl.rotation.x = -car.wheelSpin;
   if (wheels.rr) wheels.rr.rotation.x = -car.wheelSpin;
 
-  const tailEm = car.braking ? 5.5 : 1.5;
+  const tailEm = car.braking ? 6.0 : 1.8;
   for (const mat of tailMaterials) {
     if ('emissiveIntensity' in mat) mat.emissiveIntensity = tailEm;
   }
-  const tailFlareOp = car.braking ? 0.85 : 0.28;
+  const tailFlareOp = car.braking ? 0.90 : 0.34;
   tailFlares.forEach((f) => { f.material.opacity = tailFlareOp; });
+  const dashOp = car.dashActive ? 0.88 : (car.boosting ? 0.42 : 0.0);
+  dashFlares.forEach((f) => {
+    f.material.opacity = dashOp;
+    const sc = car.dashActive ? 0.95 + Math.random() * 0.45 : 0.65;
+    f.scale.set(sc, sc, 1);
+  });
 
   const wMode = WEATHER_MODES[weatherIdx];
   sunLight.position.set(car.x + wMode.sunPos[0] * 0.55, car.y + wMode.sunPos[1] * 0.55, car.z + wMode.sunPos[2] * 0.55);
@@ -1259,6 +1700,12 @@ function animate(now) {
   }
 
   renderer.render(scene, camera);
+
+  // Capture screenshot synchronously right after WebGL draw so no preserveDrawingBuffer overhead is needed
+  if (shotQueued) {
+    shotQueued = false;
+    captureBugShotNow();
+  }
 }
 
 requestAnimationFrame(animate);

@@ -41,6 +41,7 @@
         <span><kbd>Shift</kbd> Dash/Boost</span>
         <span><kbd>J</kbd> Jump</span>
         <span><kbd>B</kbd> Dash Tune</span>
+        <span><kbd>Q</kbd> Capture Bug Shot</span>
         <span><kbd>C</kbd> Camera</span>
         <span><kbd>T</kbd> Weather</span>
         <span><kbd>R</kbd> Reset</span>
@@ -61,6 +62,8 @@
         <button id="btn-tune" class="hud-btn" type="button" title="Cycle Handling Tune (H)">RALLY</button>
         <button id="btn-dash" class="hud-btn" type="button" title="Cycle Snappy Dash Variant (B)">WHIP 36</button>
         <button id="btn-camera" class="hud-btn" type="button" title="Cycle Camera (C)">CHASE</button>
+        <button id="btn-shot" class="hud-btn" type="button" title="Capture diagnostic screenshot (Q/q)">SHOT [Q]</button>
+        <button id="btn-shots-tray" class="hud-btn hidden" type="button" title="Open captured screenshots &amp; error log">SHOTS (0)</button>
         <button id="btn-audio" class="hud-btn" type="button" title="Toggle Audio (M)">SFX ON</button>
         <button id="btn-reset" class="hud-btn" type="button" title="Reset to Road (R)">RESET</button>
       </div>
@@ -115,7 +118,7 @@
         <button id="t-right" class="touch-btn" type="button" aria-label="Steer Right">▶</button>
       </div>
       <div class="touch-group touch-right">
-        <button id="t-jump" class="touch-btn touch-small" type="button" aria-label="Jump">JUMP</button>
+        <button id="t-jump" class="touch-btn touch-small" type="button" aria-label="Jump">JMP</button>
         <button id="t-drift" class="touch-btn touch-small" type="button" aria-label="Handbrake">DRIFT</button>
         <button id="t-boost" class="touch-btn touch-small" type="button" aria-label="Dash and Boost">DASH</button>
         <button id="t-brake" class="touch-btn" type="button" aria-label="Brake">BRK</button>
@@ -123,6 +126,17 @@
       </div>
     </div>
   </div>
+
+  <!-- Screenshot Flash & Capture Tray -->
+  <div id="shot-flash" class="shot-flash hidden"></div>
+  <div id="shot-toast" class="shot-toast hidden">CAPTURED [Q]</div>
+  <section id="shot-drawer" class="shot-drawer hidden" aria-label="Diagnostic Captures">
+    <div class="shot-drawer-head">
+      <span>CAPTURES &amp; ERROR LOG (Q / q)</span>
+      <button id="btn-shot-close" class="hud-btn" type="button">CLOSE</button>
+    </div>
+    <div id="shot-list" class="shot-list"></div>
+  </section>
 
   <script type="module" src="./src/main.js"></script>
 </body>
