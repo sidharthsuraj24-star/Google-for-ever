@@ -255,10 +255,38 @@ def _add_cylinder(name: str, radius: float, depth: float, segments: int, locatio
     return obj
 
 
+def _add_wheel_arch(name: str, sx: float, ay: float, mat: bpy.types.Material, parent: bpy.types.Object) -> bpy.types.Object:
+    """Loft a single smooth curved fender flare hugging the upper arc of a wheel."""
+    bm = bmesh.new()
+    segs = 14
+    r_in, r_out = 0.405, 0.468
+    x_in, x_out = sx * 0.86, sx * 0.965
+    rings = []
+    for k in range(segs + 1):
+        ang = math.radians(26 + (k / segs) * 128)
+        ca, sa = math.cos(ang), math.sin(ang)
+        pts = [
+            (x_in,  ay + ca * r_in,  0.37 + sa * r_in),
+            (x_out, ay + ca * r_in,  0.37 + sa * r_in),
+            (x_out, ay + ca * r_out, 0.37 + sa * r_out),
+            (x_in,  ay + ca * r_out, 0.37 + sa * r_out),
+        ]
+        rings.append([bm.verts.new(p) for p in pts])
+    for k in range(segs):
+        a, b = rings[k], rings[k + 1]
+        for j in range(4):
+            jn = (j + 1) % 4
+            bm.faces.new((a[j], a[jn], b[jn], b[j]))
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _link_mesh(name, bm, mat, parent)
+
+
 def _build_body_details(mats: dict[str, bpy.types.Material], root: bpy.types.Object) -> None:
-    # Compact tucked front aero splitter & recessed intake grille bonded to Subsurf nose
+    # Compact tucked front aero splitter & flush recessed intake grille
     _add_box("FrontSplitter", (1.56, 0.24, 0.055), (0.0, 1.94, 0.26), mats["carbon"], root, bevel_width=0.012)
-    _add_box("FrontGrille", (0.94, 0.14, 0.16), (0.0, 2.02, 0.41), mats["carbon"], root, bevel_width=0.014)
+    _add_box("FrontGrille", (0.94, 0.12, 0.16), (0.0, 2.085, 0.40), mats["carbon"], root, bevel_width=0.014)
 
     # Flush hood vents slightly proud of the curved hood surface (~-11 deg slope)
     for sx in (-1, 1):
@@ -269,22 +297,9 @@ def _build_body_details(mats: dict[str, bpy.types.Material], root: bpy.types.Obj
         # Tucked side skirt & bonded rally mudflaps
         _add_box(f"SideSkirt_{'R' if sx > 0 else 'L'}", (0.14, 1.88, 0.095), (sx * 0.85, 0.02, 0.27), mats["carbon"], root, bevel_width=0.014)
         _add_box(f"Mudflap_R_{'R' if sx > 0 else 'L'}", (0.27, 0.028, 0.24), (sx * 0.86, -1.73, 0.26), mats["paint"], root, bevel_width=0.006)
-        # Curved wheel-arch fender flares hugging the upper arc of each tire
+        # Smooth continuous wheel-arch fender flares
         for ay, tag in ((1.38, "F"), (-1.34, "R")):
-            arch_r = 0.435
-            for k in range(5):
-                ang = math.radians(36 + k * 27)  # 36°..144° across top of wheel
-                py = ay + math.cos(ang) * arch_r
-                pz = 0.37 + math.sin(ang) * arch_r
-                _add_box(
-                    f"Arch_{tag}_{'R' if sx > 0 else 'L'}_{k}",
-                    (0.11, 0.22, 0.055),
-                    (sx * 0.935, py, pz),
-                    mats["carbon"],
-                    root,
-                    rotation=(ang - math.pi / 2.0, 0.0, 0.0),
-                    bevel_width=0.012,
-                )
+            _add_wheel_arch(f"Arch_{tag}_{'R' if sx > 0 else 'L'}", sx, ay, mats["carbon"], root)
 
     # Tucked rear diffuser + dual brushed exhaust tips bonded into rear fascia
     _add_box("RearDiffuser", (1.38, 0.26, 0.15), (0.0, -1.90, 0.33), mats["carbon"], root, bevel_width=0.016)
@@ -307,15 +322,15 @@ def _build_body_details(mats: dict[str, bpy.types.Material], root: bpy.types.Obj
     _add_box("LightbarHousing", (0.84, 0.085, 0.068), (0.0, 0.28, 1.455), mats["carbon"], root, bevel_width=0.01)
     _add_box("Lightbar", (0.76, 0.028, 0.044), (0.0, 0.325, 1.455), mats["headlight"], root, bevel_width=0.005)
 
-    # Headlights, amber rally fog lamps, and recessed full-width tail light bar
+    # Crisp flush headlights, amber rally fog lamps, and full-width tail light bar
     for sx in (-1, 1):
-        _add_box(f"Headlight_{'R' if sx > 0 else 'L'}", (0.26, 0.10, 0.075), (sx * 0.49, 2.04, 0.58), mats["headlight"], root, rotation=(math.radians(-6), 0.0, sx * math.radians(-16)), bevel_width=0.012)
-        _add_cylinder(f"Foglight_{'R' if sx > 0 else 'L'}", 0.064, 0.07, 20, (sx * 0.22, 2.08, 0.42), (math.radians(90), 0.0, 0.0), mats["foglight"], root)
-    _add_box("TaillightBar", (1.28, 0.09, 0.072), (0.0, -1.97, 0.74), mats["taillight"], root, bevel_width=0.012)
+        _add_box(f"Headlight_{'R' if sx > 0 else 'L'}", (0.29, 0.09, 0.078), (sx * 0.51, 2.075, 0.575), mats["headlight"], root, rotation=(math.radians(-6), 0.0, sx * math.radians(-16)), bevel_width=0.012)
+        _add_cylinder(f"Foglight_{'R' if sx > 0 else 'L'}", 0.064, 0.075, 20, (sx * 0.22, 2.115, 0.415), (math.radians(90), 0.0, 0.0), mats["foglight"], root)
+    _add_box("TaillightBar", (1.36, 0.08, 0.072), (0.0, -2.045, 0.735), mats["taillight"], root, bevel_width=0.012)
 
 
 def _build_wheel(name: str, location: tuple[float, float, float], mats: dict[str, bpy.types.Material], root: bpy.types.Object, is_right: bool) -> bpy.types.Object:
-    """Create a deep-dish 6-spoke rally gold wheel with visible recessed rotor & red caliper."""
+    """Create a deep-dish 6-spoke rally gold wheel with hollow tire opening revealing rotor & red caliper."""
     pivot = bpy.data.objects.new(name, None)
     pivot.empty_display_size = 0.2
     pivot.location = location
@@ -327,15 +342,38 @@ def _build_wheel(name: str, location: tuple[float, float, float], mats: dict[str
     rot_y90 = (0.0, math.radians(90), 0.0)
     side = 1.0 if is_right else -1.0
 
-    # Deep winter rubber tire
+    # Hollow annular winter rubber tire (leaves the center rim opening completely transparent!)
     bm_tire = bmesh.new()
-    bmesh.ops.create_cone(bm_tire, cap_ends=True, cap_tris=False, segments=32, radius1=radius, radius2=radius, depth=width)
-    bmesh.ops.bevel(bm_tire, geom=list(bm_tire.edges), offset=0.048, segments=3, affect="EDGES", clamp_overlap=True)
-    tire = _link_mesh(f"{name}_Tire", bm_tire, mats["rubber"], pivot)
-    tire.rotation_euler = rot_y90
+    segs = 32
+    r_inner = radius * 0.65
+    r_outer = radius
+    r_edge = radius - 0.022
+    hw = width * 0.5
+    hw_bevel = hw - 0.028
+    profile = [
+        (-hw,        r_inner),
+        (-hw,        r_edge),
+        (-hw_bevel,  r_outer),
+        (hw_bevel,   r_outer),
+        (hw,         r_edge),
+        (hw,         r_inner),
+    ]
+    rings = []
+    for i in range(segs):
+        ang = (i / segs) * math.tau
+        ca, sa = math.cos(ang), math.sin(ang)
+        rings.append([bm_tire.verts.new((px, pr * ca, pr * sa)) for px, pr in profile])
+    pn = len(profile)
+    for i in range(segs):
+        ni = (i + 1) % segs
+        for j in range(pn):
+            jn = (j + 1) % pn
+            bm_tire.faces.new((rings[i][j], rings[ni][j], rings[ni][jn], rings[i][jn]))
+    bmesh.ops.recalc_face_normals(bm_tire, faces=bm_tire.faces)
+    _link_mesh(f"{name}_Tire", bm_tire, mats["rubber"], pivot)
 
     # Dark inner barrel pushed deep inside so steel rotor & red caliper stand clearly in front
-    _add_cylinder(f"{name}_Drum", radius * 0.67, width * 0.42, 24, (-side * 0.068, 0.0, 0.0), rot_y90, mats["drum"], pivot)
+    _add_cylinder(f"{name}_Drum", radius * 0.655, width * 0.40, 24, (-side * 0.072, 0.0, 0.0), rot_y90, mats["drum"], pivot)
 
     # Outer gold lip ring (torus so center stays hollowed out!)
     bm_lip = bmesh.new()
@@ -358,10 +396,11 @@ def _build_wheel(name: str, location: tuple[float, float, float], mats: dict[str
         for j in range(min_seg):
             nj = (j + 1) % min_seg
             bm_lip.faces.new((ring_verts[i][j], ring_verts[ni][j], ring_verts[ni][nj], ring_verts[i][nj]))
+    bmesh.ops.recalc_face_normals(bm_lip, faces=bm_lip.faces)
     _link_mesh(f"{name}_Lip", bm_lip, mats["rim"], pivot)
 
     # Brake disc & bright red rally caliper sitting cleanly in front of the dark inner barrel
-    _add_cylinder(f"{name}_Disc", radius * 0.50, 0.028, 24, (side * 0.022, 0.0, 0.0), rot_y90, mats["metal"], pivot)
+    _add_cylinder(f"{name}_Disc", radius * 0.50, 0.028, 24, (side * 0.025, 0.0, 0.0), rot_y90, mats["metal"], pivot)
     _add_box(f"{name}_Caliper", (0.048, 0.125, 0.18), (side * 0.068, -0.135, 0.055), mats["caliper"], pivot, bevel_width=0.01)
 
     # 6 crisp outward rally spokes proud of the rotor & caliper
