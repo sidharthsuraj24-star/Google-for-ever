@@ -255,12 +255,13 @@ def _add_cylinder(name: str, radius: float, depth: float, segments: int, locatio
     return obj
 
 
-def _add_wheel_arch(name: str, sx: float, ay: float, mat: bpy.types.Material, parent: bpy.types.Object) -> bpy.types.Object:
+def _add_wheel_arch(name: str, sx: float, ay: float, mat: bpy.types.Material, parent: bpy.types.Object, is_rear: bool = False) -> bpy.types.Object:
     """Loft a single smooth curved fender flare hugging the upper arc of a wheel."""
     bm = bmesh.new()
     segs = 14
     r_in, r_out = 0.405, 0.468
-    x_in, x_out = sx * 0.86, sx * 0.965
+    x_in = sx * (0.90 if is_rear else 0.86)
+    x_out = sx * (1.02 if is_rear else 0.965)
     rings = []
     for k in range(segs + 1):
         ang = math.radians(26 + (k / segs) * 128)
@@ -299,7 +300,7 @@ def _build_body_details(mats: dict[str, bpy.types.Material], root: bpy.types.Obj
         _add_box(f"Mudflap_R_{'R' if sx > 0 else 'L'}", (0.27, 0.028, 0.24), (sx * 0.86, -1.73, 0.26), mats["paint"], root, bevel_width=0.006)
         # Smooth continuous wheel-arch fender flares
         for ay, tag in ((1.38, "F"), (-1.34, "R")):
-            _add_wheel_arch(f"Arch_{tag}_{'R' if sx > 0 else 'L'}", sx, ay, mats["carbon"], root)
+            _add_wheel_arch(f"Arch_{tag}_{'R' if sx > 0 else 'L'}", sx, ay, mats["carbon"], root, is_rear=(tag == "R"))
 
     # Tucked rear diffuser + dual brushed exhaust tips bonded into rear fascia
     _add_box("RearDiffuser", (1.38, 0.26, 0.15), (0.0, -1.90, 0.33), mats["carbon"], root, bevel_width=0.016)
