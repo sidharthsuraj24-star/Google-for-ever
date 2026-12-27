@@ -910,9 +910,9 @@ function makeFlare(tex, scale, pos) {
 }
 const dashFlares = [];
 const cyanFlareTex = createGlowTex('rgba(220,250,255,0.98)', 'rgba(92,205,255,0.52)');
-headFlares.push(makeFlare(whiteFlareTex, 1.35, [0.52, 0.58, 2.15]), makeFlare(whiteFlareTex, 1.35, [-0.52, 0.58, 2.15]));
-tailFlares.push(makeFlare(redFlareTex, 1.25, [0.58, 0.72, -2.16]), makeFlare(redFlareTex, 1.25, [-0.58, 0.72, -2.16]));
-dashFlares.push(makeFlare(cyanFlareTex, 0.85, [0.36, 0.34, -2.28]), makeFlare(cyanFlareTex, 0.85, [-0.36, 0.34, -2.28]));
+headFlares.push(makeFlare(whiteFlareTex, 1.25, [0.69, 0.66, 1.84]), makeFlare(whiteFlareTex, 1.25, [-0.69, 0.66, 1.84]));
+tailFlares.push(makeFlare(redFlareTex, 1.15, [0.62, 0.72, -2.16]), makeFlare(redFlareTex, 1.15, [-0.62, 0.72, -2.16]));
+dashFlares.push(makeFlare(cyanFlareTex, 0.78, [0.11, 0.68, -2.12]), makeFlare(cyanFlareTex, 0.78, [-0.11, 0.68, -2.12]));
 dashFlares.forEach((f) => { f.material.opacity = 0; });
 
 function preserveCarExtras() {
@@ -923,7 +923,7 @@ function preserveCarExtras() {
 function attachFallbackCar() {
   const body = new THREE.Mesh(
     new THREE.BoxGeometry(1.9, 0.65, 4.2),
-    new THREE.MeshStandardMaterial({ color: 0xb0111b, metalness: 0.68, roughness: 0.18 })
+    new THREE.MeshStandardMaterial({ color: 0xf0f3f7, metalness: 0.25, roughness: 0.16 })
   );
   body.position.y = 0.62;
   body.castShadow = true;
@@ -950,12 +950,23 @@ gltfLoader.load(
           if (mname.includes('Taillight')) tailMaterials.push(m);
           if (mname.includes('Glass')) {
             m.transparent = true;
-            m.opacity = 0.42;
-            m.roughness = 0.04;
+            m.opacity = 0.44;
+            m.roughness = 0.03;
             m.depthWrite = false;
-            m.envMapIntensity = 2.2;
+            m.envMapIntensity = 2.4;
+          } else if (mname.includes('PearlWhite')) {
+            m.color.setHex(0xf2f5f9);
+            m.metalness = 0.18;
+            m.roughness = 0.12;
+            m.envMapIntensity = 1.65;
+          } else if (mname.includes('CarbonWeave')) {
+            m.color.setHex(0x16191f);
+            m.metalness = 0.42;
+            m.roughness = 0.20;
+            m.envMapIntensity = 1.75;
+          } else if (mname.includes('Gunmetal') || mname.includes('Bronze') || mname.includes('Exhaust')) {
+            m.envMapIntensity = 1.8;
           } else if (mname.includes('Crimson') || mname.includes('RallyPaint')) {
-            // Deepen metallic racing crimson so it pops richly under ACES Filmic sunlight
             m.color.setHex(0xb8101c);
             m.metalness = 0.62;
             m.roughness = 0.19;
