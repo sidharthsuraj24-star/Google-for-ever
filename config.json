@@ -1,0 +1,24 @@
+{
+  "project_name": "Google-for-ever",
+  "blender_series": "5.2",
+  "blender_fallback_url": "https://download.blender.org/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz",
+  "blender_secondary_fallback_url": "https://download.blender.org/release/Blender4.5/blender-4.5.14-linux-x64.tar.xz",
+  "render": {
+    "engine": "CYCLES",
+    "device_preference": ["OPTIX", "CUDA", "CPU"],
+    "resolution_x": 1280,
+    "resolution_y": 720,
+    "preview_resolution_x": 640,
+    "preview_resolution_y": 360,
+    "samples": 64,
+    "preview_samples": 16,
+    "turntable_frames": 48,
+    "fps": 24,
+    "export_glb": true
+  },
+  "drive": {
+    "root_folder": "Google-for-ever",
+    "cache_subdir": "cache",
+    "outputs_subdir": "outputs"
+  }
+}

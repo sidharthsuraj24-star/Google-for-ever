@@ -1,0 +1,46 @@
+# Heavy 3D binaries & caches (store in Google Drive instead of Git)
+*.blend
+*.blend1
+*.blend2
+*.glb
+*.gltf
+*.bin
+*.fbx
+*.obj
+*.mtl
+*.stl
+*.ply
+*.exr
+*.hdr
+*.tar.xz
+*.tar.gz
+*.zip
+
+# Render outputs
+outputs/
+renders/
+previews/
+*.png
+*.jpg
+*.jpeg
+*.mp4
+*.webm
+*.mov
+
+# Keep documentation preview assets if explicitly added under docs/assets/
+!docs/assets/*.png
+!docs/assets/*.jpg
+
+# Python / Jupyter
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Secrets & OS
+.env
+.env.*
+.DS_Store
+Thumbs.db

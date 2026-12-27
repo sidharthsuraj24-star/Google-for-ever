@@ -1,0 +1,65 @@
+# Google for ever
+
+Cloud-only 3D pipeline built with **Antigravity**, **GitHub**, **Google Colab**, and **Google Drive** — designed for low-RAM devices (zero local Blender installation required).
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/sidharthsuraj24-star/Google-for-ever/blob/main/notebooks/blender_cloud_render.ipynb)
+
+## Architecture
+
+```
+Antigravity (edits bpy scripts & Colab notebook)
+      │
+      ▼
+GitHub (sidharthsuraj24-star/Google-for-ever)
+      │  one-click "Open in Colab" / git pull
+      ▼
+Google Colab (GPU runtime: T4 / L4 / A100)
+  • Unpacks headless Blender Linux x64 (cached in Drive)
+  • Runs Cycles GPU (OPTIX / CUDA) with zero display server
+  • Renders previews, stills, turntables (MP4), .blend & .glb
+      │
+      ▼
+Google Drive (MyDrive/Google-for-ever/)
+  • cache/   → Blender .tar.xz cached once for fast startup
+  • outputs/ → Preview PNGs, hero renders, MP4 videos, .blend, .glb
+```
+
+## Quickstart (Zero Local Install)
+
+1. Click the **Open in Colab** badge above.
+2. In Colab, select **Runtime → Change runtime type → T4 GPU** (or L4 / A100 if available) and click **Save**.
+3. Run the notebook cells top to bottom:
+   - **Step 1:** Mounts Google Drive and clones/pulls this repository.
+   - **Step 2:** Checks GPU availability, installs minimal shared libs, downloads & caches official **Blender 5.2 LTS** (with automatic fallback) into Drive, and unpacks it to `/content/blender`.
+   - **Step 3:** Renders fast multi-angle previews (`preview_front.png`, `preview_angle.png`, `preview_top.png`) and shows them right in Colab.
+   - **Step 4:** Renders your chosen final output (**still** PNG or 360° **turntable** H.264 MP4) plus optional `.blend` and browser-viewable `.glb`, saving everything to Drive.
+   - **Step 5 (Optional):** Render any custom `.blend` file you place in Google Drive.
+   - **Step 6:** Disconnects the Colab runtime when finished to save GPU quota.
+
+## Repository Layout
+
+| Path | Purpose |
+| --- | --- |
+| `notebooks/blender_cloud_render.ipynb` | Main Google Colab runner with Drive caching & inline previews |
+| `scripts/build_scene.py` | Procedural showcase scene builder (`preview`, `still`, `turntable`) |
+| `scripts/blender_utils.py` | Reusable headless Cycles GPU, material, lighting & GLB helpers |
+| `config.json` | Default render resolution, sample counts, Blender series & Drive paths |
+| `.github/workflows/validate.yml` | Lightweight CI checking Python syntax, JSON config & notebook format |
+| `AGENTS.md` | Cloud-only constraints and guidelines for Antigravity agents |
+
+## Customizing Your Scene
+
+Edit `scripts/build_scene.py` (or ask Antigravity to generate a new scene script), push to GitHub, and re-run Step 1 + Step 3/4 in Colab.
+
+You can also run `scripts/build_scene.py` directly from any Linux GPU environment with Blender installed:
+
+```bash
+blender --background --python scripts/build_scene.py -- \
+  --output-dir ./outputs --mode preview --samples 16 --export-glb --save-blend
+```
+
+## Notes
+
+- **Always use Cycles** (`OPTIX` / `CUDA`) in headless Colab — EEVEE requires a display context.
+- **Keep binaries out of Git** — `.gitignore` excludes `.blend`, `.glb`, `.tar.xz`, PNGs, and MP4s so the repo stays tiny and fast.
+- **Disconnect Colab after rendering** to preserve your free/paid compute units.
