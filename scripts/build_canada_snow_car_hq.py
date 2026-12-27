@@ -304,15 +304,15 @@ def _add_wheel_arch(name: str, sx: float, ay: float, mat: bpy.types.Material, pa
 
 
 def _build_aero_and_details(mats: dict[str, bpy.types.Material], root: bpy.types.Object) -> None:
-    # Wide sharp carbon front splitter + recessed honeycomb mouth + vertical aero uprights + red tow hook
-    _box("FrontSplitter", (1.82, 0.38, 0.044), (0.0, 1.98, 0.22), mats["carbon"], root, bevel=0.010)
-    _box("FrontGrille", (0.96, 0.08, 0.17), (0.0, 2.095, 0.365), mats["carbon"], root, bevel=0.008)
+    # Wide sharp carbon front splitter + visible honeycomb mouth + vertical aero uprights + red tow hook
+    _box("FrontSplitter", (1.84, 0.40, 0.044), (0.0, 2.02, 0.22), mats["carbon"], root, bevel=0.010)
+    _box("FrontGrille", (1.02, 0.12, 0.18), (0.0, 2.135, 0.365), mats["carbon"], root, bevel=0.008)
     for gx in (-0.42, 0.0, 0.42):
-        _box(f"GrilleBar_{gx}", (0.025, 0.10, 0.17), (gx, 2.105, 0.365), mats["paint"], root, bevel=0.004)
-    _box("TowHook", (0.06, 0.13, 0.024), (0.56, 2.17, 0.29), mats["caliper"], root, bevel=0.005)
+        _box(f"GrilleBar_{gx}", (0.025, 0.14, 0.18), (gx, 2.145, 0.365), mats["paint"], root, bevel=0.004)
+    _box("TowHook", (0.06, 0.14, 0.024), (0.56, 2.22, 0.29), mats["caliper"], root, bevel=0.005)
     for sx in (-1, 1):
-        _box(f"Canard_{sx}", (0.14, 0.28, 0.024), (sx * 0.87, 1.92, 0.36), mats["carbon"], root, rot=(math.radians(-16), sx * math.radians(12), sx * math.radians(-18)), bevel=0.005)
-        # Flush-angled hood heat extractor vents (never sticking up like blobs!)
+        _box(f"Canard_{sx}", (0.14, 0.28, 0.024), (sx * 0.89, 1.94, 0.36), mats["carbon"], root, rot=(math.radians(-16), sx * math.radians(12), sx * math.radians(-18)), bevel=0.005)
+        # Flush-angled hood heat extractor vents
         _box(f"HoodVent_{sx}", (0.28, 0.32, 0.016), (sx * 0.38, 1.48, 0.822), mats["carbon"], root, rot=(math.radians(-15), 0, 0), bevel=0.004)
         # Sleek flush-tapered carbon side blade intake behind doors
         _box(f"SideIntake_{sx}", (0.075, 0.56, 0.26), (sx * 0.945, -0.68, 0.57), mats["carbon"], root, rot=(0, 0, sx * math.radians(-6)), bevel=0.012)
@@ -330,12 +330,12 @@ def _build_aero_and_details(mats: dict[str, bpy.types.Material], root: bpy.types
             _add_wheel_arch(f"Arch_{tag}_{sx}", sx, ay, mats["carbon"], root, is_rear=(tag == "R"))
 
     # Aggressive 5-strake rear diffuser + QUAD brushed titanium exhaust tips
-    _box("RearDiffuser", (1.64, 0.30, 0.18), (0.0, -1.96, 0.295), mats["carbon"], root, bevel=0.012)
+    _box("RearDiffuser", (1.66, 0.32, 0.18), (0.0, -2.01, 0.295), mats["carbon"], root, bevel=0.012)
     for fx in (-0.60, -0.30, 0.0, 0.30, 0.60):
-        _box(f"DiffFin_{fx}", (0.024, 0.26, 0.20), (fx, -2.07, 0.27), mats["carbon"], root, bevel=0.004)
+        _box(f"DiffFin_{fx}", (0.024, 0.28, 0.20), (fx, -2.11, 0.27), mats["carbon"], root, bevel=0.004)
     for ex in (-0.44, -0.24, 0.24, 0.44):
-        _cyl(f"ExhaustOuter_{ex}", 0.052, 0.052, 0.24, 20, (ex, -2.08, 0.34), (math.radians(90), 0, 0), mats["silver"], root)
-        _cyl(f"ExhaustInner_{ex}", 0.040, 0.040, 0.25, 16, (ex, -2.09, 0.34), (math.radians(90), 0, 0), mats["carbon"], root)
+        _cyl(f"ExhaustOuter_{ex}", 0.052, 0.052, 0.26, 20, (ex, -2.12, 0.34), (math.radians(90), 0, 0), mats["silver"], root)
+        _cyl(f"ExhaustInner_{ex}", 0.040, 0.040, 0.27, 16, (ex, -2.13, 0.34), (math.radians(90), 0, 0), mats["carbon"], root)
 
     # Swan-neck GT carbon rear wing with sculpted endplates
     for sx in (-1, 1):
@@ -354,15 +354,15 @@ def _build_aero_and_details(mats: dict[str, bpy.types.Material], root: bpy.types
     _box("LightbarHouse", (0.82, 0.085, 0.064), (0.0, 0.22, 1.44), mats["carbon"], root, bevel=0.009)
     _box("LightbarLED", (0.74, 0.028, 0.042), (0.0, 0.265, 1.44), mats["headlight"], root, bevel=0.004)
 
-    # Flush angled twin-blade LED headlights, 4 amber WRC fog pods in recessed grille, full-width sculpted taillight blade
+    # Crisp protruding LED headlights, 4 amber WRC fog pods, and full-width ruby taillight blade
     for sx in (-1, 1):
-        _box(f"HeadlightBezel_{sx}", (0.36, 0.09, 0.082), (sx * 0.56, 2.02, 0.52), mats["carbon"], root, rot=(math.radians(-8), 0, sx * math.radians(-20)), bevel=0.010)
-        _box(f"HeadlightDRL_{sx}", (0.32, 0.042, 0.028), (sx * 0.57, 2.065, 0.545), mats["headlight"], root, rot=(math.radians(-8), 0, sx * math.radians(-20)), bevel=0.004)
-        _box(f"HeadlightLow_{sx}", (0.25, 0.042, 0.024), (sx * 0.56, 2.065, 0.502), mats["headlight"], root, rot=(math.radians(-8), 0, sx * math.radians(-20)), bevel=0.004)
+        _box(f"HeadlightBezel_{sx}", (0.38, 0.12, 0.090), (sx * 0.56, 2.085, 0.525), mats["carbon"], root, rot=(math.radians(-8), 0, sx * math.radians(-20)), bevel=0.010)
+        _box(f"HeadlightDRL_{sx}", (0.34, 0.055, 0.030), (sx * 0.57, 2.138, 0.550), mats["headlight"], root, rot=(math.radians(-8), 0, sx * math.radians(-20)), bevel=0.004)
+        _box(f"HeadlightLow_{sx}", (0.26, 0.055, 0.026), (sx * 0.56, 2.138, 0.506), mats["headlight"], root, rot=(math.radians(-8), 0, sx * math.radians(-20)), bevel=0.004)
     for fx in (-0.30, -0.10, 0.10, 0.30):
-        _cyl(f"FogPod_{fx}", 0.050, 0.050, 0.06, 18, (fx, 2.13, 0.37), (math.radians(90), 0, 0), mats["fog"], root)
-    _box("TaillightBezel", (1.60, 0.085, 0.10), (0.0, -2.075, 0.72), mats["carbon"], root, bevel=0.010)
-    _box("TaillightBlade", (1.52, 0.048, 0.056), (0.0, -2.115, 0.72), mats["taillight"], root, bevel=0.007)
+        _cyl(f"FogPod_{fx}", 0.052, 0.052, 0.08, 18, (fx, 2.185, 0.37), (math.radians(90), 0, 0), mats["fog"], root)
+    _box("TaillightBezel", (1.64, 0.11, 0.105), (0.0, -2.125, 0.72), mats["carbon"], root, bevel=0.010)
+    _box("TaillightBlade", (1.56, 0.056, 0.060), (0.0, -2.172, 0.72), mats["taillight"], root, bevel=0.007)
 
 
 def _build_wheel(name: str, loc, mats: dict[str, bpy.types.Material], root: bpy.types.Object, is_right: bool) -> bpy.types.Object:

@@ -12,6 +12,7 @@ import {
   ROAD_SAMPLES,
   WORLD_RADIUS,
   getSpawnTransform,
+  getWorldObstacles,
   sampleWorld,
 } from './terrain.js';
 import { createCarState, HANDLING_TUNES, stepCarPhysics, SURFACE_PARAMS } from './physics.js';
@@ -844,31 +845,24 @@ function populateProps(templates = {}) {
 
   const pineMats = [];
   const boulderMats = [];
-  let placed = 0;
-  for (let attempt = 0; attempt < 2200 && placed < 300; attempt++) {
-    const a = rand() * Math.PI * 2;
-    const r = 24 + Math.pow(rand(), 0.72) * (WORLD_RADIUS - 56);
-    const x = Math.cos(a) * r;
-    const z = Math.sin(a) * r;
-    const w = sampleWorld(x, z);
-    if (w.roadDist < ROAD_HALF_WIDTH + 7.2 || w.lake > 0.25) continue;
-
-    if (boulderProto && rand() < 0.16) {
-      const sc = 0.85 + rand() * 1.55;
-      dum.scale.setScalar(sc);
-      dum.position.set(x, w.height - 0.48 * sc, z);
-      dum.rotation.set(0, rand() * Math.PI * 2, 0);
+  const { pines, boulders } = getWorldObstacles();
+  for (let i = 0; i < pines.length; i++) {
+    const p = pines[i];
+    dum.scale.setScalar(p.sc);
+    dum.position.set(p.x, p.y, p.z);
+    dum.rotation.set(0, p.rot, 0);
+    dum.updateMatrix();
+    pineMats.push(dum.matrix.clone());
+  }
+  if (boulderProto) {
+    for (let i = 0; i < boulders.length; i++) {
+      const b = boulders[i];
+      dum.scale.setScalar(b.sc);
+      dum.position.set(b.x, b.y, b.z);
+      dum.rotation.set(0, b.rot, 0);
       dum.updateMatrix();
       boulderMats.push(dum.matrix.clone());
-    } else {
-      const sc = 0.92 + rand() * 1.05;
-      dum.scale.setScalar(sc);
-      dum.position.set(x, w.height - 0.28, z);
-      dum.rotation.set(0, rand() * Math.PI * 2, 0);
-      dum.updateMatrix();
-      pineMats.push(dum.matrix.clone());
     }
-    placed++;
   }
 
   buildInstancedParts(postProto, postMats, () => false, () => false);
@@ -1030,13 +1024,97 @@ gltfLoader.load(
   () => {}
 );
 
-// Build world immediately
+// Build procedural fallback world immediately (replaced smoothly when Blender canada_snow_map.glb loads)
 buildTerrain();
 buildAsphaltRoadRibbon();
 buildFrozenLakeOverlay();
 buildMountainRing();
 buildCheckpointArches();
 populateProps();
+
+// Load real Blender 5.2 sculpted Canada Snow map GLB (terrain, snowberms, Rockies, Timber Lodge & Start Gantry)
+let blenderMapLoaded = false;
+function applyBlenderMap(root) {
+  if (blenderMapLoaded) return;
+  blenderMapLoaded = true;
+  // Remove procedural terrain, road, berm, mountain ring, and start gate (keep lane lines, chevrons, lake & cp 1..5!)
+  const toRemove = [];
+  scene.children.forEach((obj) => {
+    if (obj.isMesh && obj.geometry && obj.geometry.type === 'PlaneGeometry' && obj.material && obj.material.map === snowDiff) {
+      toRemove.push(obj);
+    } else if (obj.isMesh && obj.material && (obj.material.map === roadDiff || obj.material.map === snowDiff)) {
+      toRemove.push(obj);
+    } else if (obj.isGroup && obj !== propGroup && obj !== carRoot && obj.children.some((c) => c.isMesh && c.geometry && c.geometry.attributes && c.geometry.attributes.color && !c.material.map)) {
+      toRemove.push(obj);
+    }
+  });
+  toRemove.forEach((o) => scene.remove(o));
+  if (checkpointRings[0] && checkpointRings[0].beam && checkpointRings[0].beam.parent) {
+    scene.remove(checkpointRings[0].beam.parent);
+  }
+
+  root.traverse((n) => {
+    if (!n.isMesh) return;
+    const nm = n.name || '';
+    const isTerrain = nm.includes('SnowTerrain');
+    const isRoad = nm.includes('PlowedRoad');
+    const isBerm = nm.includes('SnowBerm');
+    const isRockies = nm.includes('Rockies');
+    const isLodge = nm.includes('Lodge');
+    const isGantry = nm.includes('Gantry');
+
+    n.receiveShadow = isTerrain || isRoad || isBerm || isLodge;
+    n.castShadow = isLodge || isGantry;
+
+    if (isTerrain || isBerm) {
+      n.material = new THREE.MeshStandardMaterial({
+        vertexColors: Boolean(n.geometry.attributes.color),
+        map: snowDiff,
+        normalMap: snowNor,
+        normalScale: new THREE.Vector2(isTerrain ? 1.35 : 1.0, isTerrain ? 1.35 : 1.0),
+        roughness: 0.72,
+        metalness: 0.03,
+        envMapIntensity: 0.0,
+      });
+    } else if (isRoad) {
+      n.material = new THREE.MeshStandardMaterial({
+        map: roadDiff,
+        normalMap: roadNor,
+        normalScale: new THREE.Vector2(1.65, 1.65),
+        roughnessMap: roadRough,
+        roughness: 0.42,
+        metalness: 0.18,
+        envMapIntensity: 1.55,
+        color: 0x5d6978,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -2,
+      });
+    } else if (isRockies) {
+      n.material = new THREE.MeshStandardMaterial({
+        vertexColors: Boolean(n.geometry.attributes.color),
+        roughness: 0.90,
+        metalness: 0.02,
+        envMapIntensity: 0.0,
+        side: THREE.DoubleSide,
+      });
+    } else if (n.material && 'envMapIntensity' in n.material) {
+      n.material.envMapIntensity = 0.0;
+    }
+  });
+
+  scene.add(root);
+  assetStatus.textContent = 'Blender 5.2 Car + Map + Props GLBs loaded';
+}
+
+gltfLoader.load(
+  './assets/canada_snow_map.glb',
+  (gltf) => {
+    applyBlenderMap(gltf.scene);
+  },
+  undefined,
+  () => {}
+);
 
 // Velocity-aligned continuous tire track ribbons
 const MAX_TRACKS = 900;
@@ -1681,7 +1759,11 @@ function animate(now) {
     boostFill.style.width = `${Math.round(car.boost)}%`;
     boostFill.style.background = car.dashActive ? '#ffffff' : '';
     const surf = SURFACE_PARAMS[car.surface];
-    if (!car.grounded && airH > 0.12) {
+    if (car.lastImpact > 0.16 && car.lastImpactType) {
+      const hitLabels = { pine: 'TREE HIT', boulder: 'BOULDER HIT', pillar: 'POST HIT', lodge: 'LODGE WALL' };
+      surfEl.textContent = hitLabels[car.lastImpactType] || 'IMPACT';
+      surfEl.className = 'surface-badge surface-powder';
+    } else if (!car.grounded && airH > 0.12) {
       surfEl.textContent = `AIRTIME ${airH.toFixed(1)}m`;
       surfEl.className = 'surface-badge surface-ice';
     } else {
