@@ -58,18 +58,22 @@ def build_alpine_pine(location: tuple[float, float, float]) -> bpy.types.Object:
     _link("Pine_Trunk", bm_t, mat_bark, root)
 
     tiers = [
-        (2.1, 2.35, 2.8),
-        (3.5, 1.88, 2.4),
-        (4.8, 1.40, 2.0),
-        (5.9, 0.92, 1.6),
+        (1.6, 2.25, 2.9),
+        (3.1, 1.82, 2.6),
+        (4.5, 1.38, 2.3),
+        (5.8, 0.94, 2.0),
     ]
     for idx, (z, r, h) in enumerate(tiers):
+        # Tapered dark green spruce cone (narrow top tip instead of flat lampshade)
         bm_n = bmesh.new()
-        bmesh.ops.create_cone(bm_n, cap_ends=True, segments=9, radius1=r, radius2=0.08, depth=h, matrix=Matrix.Translation((0, 0, z + h * 0.5)))
+        bmesh.ops.create_cone(bm_n, cap_ends=True, segments=10, radius1=r, radius2=0.05, depth=h, matrix=Matrix.Translation((0, 0, z + h * 0.5)))
         _link(f"Pine_Tier_{idx}", bm_n, mat_needles, root)
 
+        # Snow blanket hugs the upper 45% of the exact same cone slope (slightly larger radius by 0.03 to avoid z-fighting)
+        snow_h = h * 0.46
+        snow_r = r * (snow_h / h) + 0.04
         bm_s = bmesh.new()
-        bmesh.ops.create_cone(bm_s, cap_ends=True, segments=9, radius1=r * 0.92, radius2=0.10, depth=h * 0.42, matrix=Matrix.Translation((0, 0, z + h * 0.78)))
+        bmesh.ops.create_cone(bm_s, cap_ends=True, segments=10, radius1=snow_r, radius2=0.05, depth=snow_h, matrix=Matrix.Translation((0, 0, z + h - snow_h * 0.5 + 0.02)))
         _link(f"Pine_Snow_{idx}", bm_s, mat_snow, root)
 
     return root
@@ -83,22 +87,27 @@ def build_snow_boulder(location: tuple[float, float, float]) -> bpy.types.Object
     mat_rock = make_principled_material("Mat_Granite", base_color=(0.24, 0.27, 0.31, 1.0), roughness=0.88)
     mat_snow = make_principled_material("Mat_BoulderSnow", base_color=(0.88, 0.92, 0.97, 1.0), roughness=0.56)
 
+    def displace(v):
+        nx, ny, nz = v.co.x, v.co.y, v.co.z
+        bump = 1.0 + 0.16 * math.sin(nx * 3.1 + ny * 2.3) + 0.10 * math.cos(nz * 4.2 - nx * 1.9)
+        return nx * 1.32 * bump, ny * 1.02 * bump, max(-0.06, (nz * 0.76 * bump) + 0.42)
+
     bm = bmesh.new()
     bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
     for v in bm.verts:
-        nx, ny, nz = v.co.x, v.co.y, v.co.z
-        bump = 1.0 + 0.18 * math.sin(nx * 3.1 + ny * 2.3) + 0.12 * math.cos(nz * 4.2 - nx * 1.9)
-        v.co.x *= 1.35 * bump
-        v.co.y *= 1.05 * bump
-        v.co.z = max(-0.08, (v.co.z * 0.78 * bump) + 0.42)
+        v.co.x, v.co.y, v.co.z = displace(v)
     _link("Boulder_Rock", bm, mat_rock, root)
 
+    # Duplicate upper rock faces as a contour-hugging snow drift cap
     bm_cap = bmesh.new()
-    bmesh.ops.create_icosphere(bm_cap, subdivisions=2, radius=0.9)
+    bmesh.ops.create_icosphere(bm_cap, subdivisions=2, radius=1.0)
     for v in bm_cap.verts:
-        v.co.x *= 1.2
-        v.co.y *= 0.92
-        v.co.z = max(0.58, v.co.z * 0.34 + 0.96)
+        x, y, z = displace(v)
+        v.co.x = x * 0.98
+        v.co.y = y * 0.98
+        v.co.z = z + 0.045
+    remove_verts = [v for v in bm_cap.verts if v.co.z < 0.72]
+    bmesh.ops.delete(bm_cap, geom=remove_verts, context="VERTS")
     _link("Boulder_SnowCap", bm_cap, mat_snow, root)
     return root
 
@@ -176,11 +185,11 @@ def main() -> None:
     bpy.context.collection.objects.link(floor)
 
     setup_studio_world(scene, top_color=(0.14, 0.25, 0.42, 1.0), bottom_color=(0.45, 0.55, 0.68, 1.0), strength=1.1)
-    create_area_light("Sun", (7.0, 6.0, 8.0), (0.0, 0.0, 2.2), energy=650.0, color=(1.0, 0.97, 0.92), size=4.0)
-    create_area_light("Fill", (-6.0, 4.0, 4.5), (0.0, 0.0, 2.2), energy=260.0, color=(0.72, 0.85, 1.0), size=5.0)
+    create_area_light("Sun", (7.0, 6.0, 8.0), (0.0, 0.0, 2.8), energy=650.0, color=(1.0, 0.97, 0.92), size=4.0)
+    create_area_light("Fill", (-6.0, 4.0, 4.5), (0.0, 0.0, 2.8), energy=260.0, color=(0.72, 0.85, 1.0), size=5.0)
     configure_cycles(scene, samples=args.samples, res_x=args.res_x, res_y=args.res_y, device_preference=("OPTIX", "CUDA", "CPU"), fps=args.fps)
 
-    cam = create_camera("PropCam", (5.0, 10.5, 4.0), (0.2, 0.0, 2.5), lens=38.0)
+    cam = create_camera("PropCam", (1.2, 14.2, 4.6), (0.1, 0.0, 3.2), lens=35.0)
     scene.camera = cam
     scene.render.filepath = os.path.join(args.output_dir, "preview_props.png")
     bpy.ops.render.render(write_still=True)
