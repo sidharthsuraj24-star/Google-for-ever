@@ -83,6 +83,15 @@ const WEATHER_MODES = [
 
 const CAMERA_MODES = ['CHASE', 'RALLY', 'HOOD', 'ORBIT'];
 const TUNE_KEYS = ['grip', 'rally', 'drift'];
+const DASH_KEYS = Object.keys(SNAPPY_DASHES);
+const DASH_LABELS = {
+  snap_whip_36: 'WHIP 36',
+  snap_apex_35: 'APEX 35',
+  snap_bolt_40: 'BOLT 40',
+  snap_punch_38: 'PUNCH 38',
+  snap_drift_37: 'DRIFT 37',
+  snap_flow_39: 'FLOW 39',
+};
 
 // DOM refs
 const canvas = document.getElementById('game-canvas');
@@ -102,6 +111,7 @@ const driftLiveEl = document.getElementById('drift-live');
 const driftMultEl = document.getElementById('drift-mult');
 const btnWeather = document.getElementById('btn-weather');
 const btnTune = document.getElementById('btn-tune');
+const btnDash = document.getElementById('btn-dash');
 const btnCamera = document.getElementById('btn-camera');
 const btnAudio = document.getElementById('btn-audio');
 const btnReset = document.getElementById('btn-reset');
@@ -113,6 +123,7 @@ let started = false;
 let weatherIdx = 0;
 let camIdx = 0;
 let tuneKey = 'rally';
+let dashIdx = 0;
 let orbitAngle = 0.65;
 const audio = new RallyAudio();
 
@@ -897,16 +908,19 @@ applyWeather(0);
 
 // Input handling
 const keys = new Set();
-const touch = { left: false, right: false, gas: false, brake: false, drift: false, boost: false };
+const touch = { left: false, right: false, gas: false, brake: false, drift: false, boost: false, jump: false };
+let jumpQueued = false;
 
 window.addEventListener('keydown', (e) => {
   const code = e.code;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) e.preventDefault();
+  if (code === 'KeyJ' && !keys.has('KeyJ')) jumpQueued = true;
   keys.add(code);
   if (!started && (code === 'Enter' || code === 'Space')) startGame();
   if (code === 'KeyC') cycleCamera();
   if (code === 'KeyT') applyWeather(weatherIdx + 1);
   if (code === 'KeyH') cycleTune();
+  if (code === 'KeyB') cycleDash();
   if (code === 'KeyR') resetCar();
   if (code === 'KeyM') toggleAudio();
 });
@@ -915,7 +929,12 @@ window.addEventListener('keyup', (e) => keys.delete(e.code));
 function bindTouchBtn(id, field) {
   const el = document.getElementById(id);
   if (!el) return;
-  const on = (e) => { e.preventDefault(); touch[field] = true; el.classList.add('pressed'); };
+  const on = (e) => {
+    e.preventDefault();
+    if (field === 'jump' && !touch.jump) jumpQueued = true;
+    touch[field] = true;
+    el.classList.add('pressed');
+  };
   const off = (e) => { e.preventDefault(); touch[field] = false; el.classList.remove('pressed'); };
   el.addEventListener('pointerdown', on);
   el.addEventListener('pointerup', off);
@@ -928,24 +947,40 @@ bindTouchBtn('t-gas', 'gas');
 bindTouchBtn('t-brake', 'brake');
 bindTouchBtn('t-drift', 'drift');
 bindTouchBtn('t-boost', 'boost');
+bindTouchBtn('t-jump', 'jump');
 
 function getInput() {
   const left = keys.has('KeyA') || keys.has('ArrowLeft') || touch.left;
   const right = keys.has('KeyD') || keys.has('ArrowRight') || touch.right;
   const gas = keys.has('KeyW') || keys.has('ArrowUp') || touch.gas;
   const brake = keys.has('KeyS') || keys.has('ArrowDown') || touch.brake;
+  const jumpPressed = jumpQueued;
+  jumpQueued = false;
   return {
     steer: (left ? 1 : 0) - (right ? 1 : 0),
     throttle: gas ? 1 : 0,
     brake: brake ? 1 : 0,
     handbrake: keys.has('Space') || touch.drift,
     boost: keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.boost,
+    jumpPressed,
+    jumpHeld: keys.has('KeyJ') || touch.jump,
   };
 }
 
 function cycleCamera() {
   camIdx = (camIdx + 1) % CAMERA_MODES.length;
   btnCamera.textContent = CAMERA_MODES[camIdx];
+}
+
+function cycleDash() {
+  dashIdx = (dashIdx + 1) % DASH_KEYS.length;
+  const key = DASH_KEYS[dashIdx];
+  car.dashState.variantId = key;
+  car.dashState.active = false;
+  car.dashState.elapsed = 0;
+  car.dashState.cooldown = 0;
+  car.dashState.strength = 0;
+  if (btnDash) btnDash.textContent = DASH_LABELS[key] || key.toUpperCase();
 }
 
 function cycleTune(specific) {
@@ -964,9 +999,27 @@ function toggleAudio() {
 function resetCar() {
   const s = ROAD_SAMPLES[0];
   car.x = s.x; car.y = s.y; car.z = s.z;
-  car.vx = 0; car.vz = 0; car.yawRate = 0;
+  car.vx = 0; car.vy = 0; car.vz = 0; car.yawRate = 0;
   car.heading = Math.atan2(s.tx, s.tz);
   car.driftLive = 0; car.driftTimer = 0;
+  car.grounded = true;
+  car.dashActive = false;
+  if (car.jumpState) {
+    car.jumpState.y = s.y;
+    car.jumpState.vy = 0;
+    car.jumpState.grounded = true;
+    car.jumpState.airtime = 0;
+    car.jumpState.bufferTimer = 0;
+    car.jumpState.coyoteTimer = 0.12;
+    car.jumpState.suspensionDip = 0;
+  }
+  if (car.dashState) {
+    car.dashState.active = false;
+    car.dashState.elapsed = 0;
+    car.dashState.cooldown = 0;
+    car.dashState.strength = 0;
+  }
+  jumpQueued = false;
   lastWheelPos[0] = null; lastWheelPos[1] = null;
 }
 
@@ -981,6 +1034,7 @@ document.getElementById('btn-drive').addEventListener('click', startGame);
 document.querySelectorAll('[data-tune]').forEach((btn) => btn.addEventListener('click', () => cycleTune(btn.dataset.tune)));
 btnWeather.addEventListener('click', () => applyWeather(weatherIdx + 1));
 btnTune.addEventListener('click', () => cycleTune());
+if (btnDash) btnDash.addEventListener('click', cycleDash);
 btnCamera.addEventListener('click', cycleCamera);
 btnAudio.addEventListener('click', toggleAudio);
 btnReset.addEventListener('click', resetCar);
@@ -1081,12 +1135,19 @@ function animate(now) {
     audio.update(car);
   }
 
-  // Ride slightly above the crowned road ribbon (y + 0.10 on tarmac) so tires sit flush
+  // Ride slightly above the crowned road ribbon (y + 0.11 on tarmac) so tires sit flush
   const yLift = car.surface === 'tarmac' ? 0.11 : 0.0;
+  const groundY = sampleWorld(car.x, car.z).height;
+  const airH = Math.max(0, car.y - groundY);
+  const landDip = car.jumpState ? car.jumpState.suspensionDip : 0;
   carRoot.position.set(car.x, car.y + yLift, car.z);
   carRoot.rotation.set(0, car.heading, 0);
-  carBodyPivot.position.y = car.heave;
+  carBodyPivot.position.y = car.heave - landDip * 0.55;
   carBodyPivot.rotation.set(car.pitch, 0, car.roll);
+
+  contactShadow.position.y = 0.035 - airH;
+  contactShadow.scale.setScalar(1 + Math.min(0.45, airH * 0.18));
+  contactShadow.material.opacity = Math.max(0.18, 0.72 - airH * 0.18);
 
   if (wheels.fl) { wheels.fl.rotation.y = car.steer * 0.52; wheels.fl.rotation.x = -car.wheelSpin; }
   if (wheels.fr) { wheels.fr.rotation.y = car.steer * 0.52; wheels.fr.rotation.x = -car.wheelSpin; }
@@ -1109,7 +1170,7 @@ function animate(now) {
     c.beam.material = c.id === car.nextCheckpoint ? c.activeMat : c.bannerMat;
   }
 
-  if (started && car.speed > 4) {
+  if (started && car.speed > 4 && car.grounded) {
     const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
     const rx = Math.cos(car.heading), rz = -Math.sin(car.heading);
     const shouldMark = car.surface !== 'tarmac' || car.drifting;
@@ -1177,9 +1238,15 @@ function animate(now) {
     gearEl.textContent = car.gear === -1 ? 'R' : car.gear === 0 ? 'N' : String(car.gear);
     rpmFill.style.width = `${Math.round(car.rpm * 100)}%`;
     boostFill.style.width = `${Math.round(car.boost)}%`;
+    boostFill.style.background = car.dashActive ? '#ffffff' : '';
     const surf = SURFACE_PARAMS[car.surface];
-    surfEl.textContent = surf.label;
-    surfEl.className = `surface-badge surface-${car.surface}`;
+    if (!car.grounded && airH > 0.12) {
+      surfEl.textContent = `AIRTIME ${airH.toFixed(1)}m`;
+      surfEl.className = 'surface-badge surface-ice';
+    } else {
+      surfEl.textContent = car.dashActive ? 'SNAPPY DASH' : surf.label;
+      surfEl.className = `surface-badge surface-${car.dashActive ? 'ice' : car.surface}`;
+    }
     scoreEl.textContent = String(car.score);
     bestEl.textContent = String(car.bestScore);
     cpEl.textContent = `${car.checkpointsHit} / ${CHECKPOINTS.length}`;

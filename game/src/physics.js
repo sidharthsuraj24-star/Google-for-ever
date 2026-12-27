@@ -46,7 +46,7 @@ export function createCarState(spawn) {
     pitchVel: 0,
     heaveVel: 0,
     score: 0,
-    bestScore: Number(localStorage.getItem('gfe_snow_best') || 0),
+    bestScore: (() => { try { return Number(localStorage.getItem('gfe_snow_best') || 0); } catch { return 0; } })(),
     driftLive: 0,
     driftMult: 1,
     driftTimer: 0,
