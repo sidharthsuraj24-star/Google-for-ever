@@ -1,6 +1,8 @@
 // Clean-room AWD rally & ice-drift physics with surface-aware grip, suspension feel, and drift scoring.
 
 import { sampleNormal, sampleWorld, WORLD_RADIUS, CHECKPOINTS } from './terrain.js';
+import { createJumpState, stepJumpPhysics } from './jump.js';
+import { createDashState, stepDashState } from './dash.js';
 
 export const HANDLING_TUNES = {
   grip: { label: 'GRIP', lateralMult: 1.22, driftHold: 0.72, maxSpeed: 54, accel: 21 },
@@ -51,6 +53,10 @@ export function createCarState(spawn) {
     nextCheckpoint: 1,
     checkpointsHit: 0,
     groundNormal: { x: 0, y: 1, z: 0 },
+    jumpState: createJumpState(spawn.y),
+    dashState: createDashState('snap_whip_36'),
+    grounded: true,
+    dashActive: false,
   };
 }
 
@@ -86,8 +92,10 @@ export function stepCarPhysics(car, input, dt, tuneKey = 'rally') {
   const handbrake = input.handbrake;
   car.braking = brake > 0.1 || handbrake;
 
-  // Boost
-  car.boosting = input.boost && car.boost > 2 && throttle > 0.1;
+  // Boost + winning snappy dash burst (snap_whip_36 from 40-variant swarm)
+  const dash = stepDashState(car.dashState, Boolean(input.boost && car.boost > 8 && throttle > 0.1), dt);
+  car.dashActive = dash.active;
+  car.boosting = (input.boost && car.boost > 2 && throttle > 0.1) || dash.active;
   if (car.boosting) {
     car.boost = Math.max(0, car.boost - 28 * dt);
   } else {
@@ -98,7 +106,7 @@ export function stepCarPhysics(car, input, dt, tuneKey = 'rally') {
   const slopeAccel = -(normal.x * fx + normal.z * fz) * 14.0;
 
   // Longitudinal engine / brake forces
-  const boostMult = car.boosting ? 1.48 : 1.0;
+  const boostMult = Math.max(car.boosting ? 1.48 : 1.0, dash.accelMult);
   let longAccel = slopeAccel;
   if (throttle > 0.01) {
     const speedRatio = clamp(Math.abs(forwardVel) / tune.maxSpeed, 0, 1);
@@ -177,9 +185,20 @@ export function stepCarPhysics(car, input, dt, tuneKey = 'rally') {
     }
   }
 
-  // Snap Y smoothly to terrain with slight suspension spring heave
+  // Vertical airtime & jump physics (shift-left unit-tested via game/tests/jump.test.mjs)
   const newWorld = sampleWorld(car.x, car.z);
-  car.y += (newWorld.height - car.y) * clamp(18 * dt, 0, 1);
+  const jumpRes = stepJumpPhysics(
+    car.jumpState,
+    { jumpPressed: Boolean(input.jumpPressed), jumpHeld: Boolean(input.jumpHeld) },
+    newWorld.height,
+    dt
+  );
+  car.y = car.jumpState.y;
+  car.vy = car.jumpState.vy;
+  car.grounded = car.jumpState.grounded;
+  if (jumpRes.landed) {
+    car.heaveVel -= Math.min(6.0, jumpRes.impactSpeed * 0.45);
+  }
 
   // Derived metrics
   car.speed = Math.hypot(car.vx, car.vz);

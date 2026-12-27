@@ -38,10 +38,12 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Syntax-check and smoke-test Canada Snow game
+      - name: Syntax-check and test Canada Snow game
         run: |
           node --check game/src/terrain.js
+          node --check game/src/jump.js
+          node --check game/src/dash.js
           node --check game/src/physics.js
           node --check game/src/audio.js
           node --check game/src/main.js
-          node --test game/tests/smoke.mjs
+          node --test game/tests/jump.test.mjs game/tests/dash.test.mjs game/tests/smoke.mjs
