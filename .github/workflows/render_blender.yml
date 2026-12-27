@@ -3,6 +3,15 @@ name: Render Blender in Cloud
 on:
   workflow_dispatch:
     inputs:
+      script:
+        description: "Blender Python script path"
+        required: false
+        default: "scripts/build_canada_snow_car.py"
+        type: choice
+        options:
+          - scripts/build_canada_snow_car.py
+          - scripts/build_canada_snow_props.py
+          - scripts/build_scene.py
       mode:
         description: "Render mode (preview, still, or turntable)"
         required: false
@@ -15,17 +24,17 @@ on:
       samples:
         description: "Cycles samples per frame"
         required: false
-        default: "16"
+        default: "24"
         type: string
       res_x:
         description: "Render width (px)"
         required: false
-        default: "640"
+        default: "800"
         type: string
       res_y:
         description: "Render height (px)"
         required: false
-        default: "360"
+        default: "450"
         type: string
       frames:
         description: "Frame count (turntable mode only)"
@@ -33,12 +42,12 @@ on:
         default: "24"
         type: string
       export_glb:
-        description: "Export scene.glb for browser 3D viewing"
+        description: "Export .glb for browser 3D viewing"
         required: false
         default: true
         type: boolean
       save_blend:
-        description: "Save scene.blend artifact"
+        description: "Save .blend artifact"
         required: false
         default: true
         type: boolean
@@ -111,7 +120,7 @@ jobs:
       - name: Verify Blender version
         run: /tmp/blender/blender --version
 
-      - name: Render scene headlessly with Cycles
+      - name: Render asset headlessly with Cycles
         run: |
           mkdir -p outputs
           EXTRA_ARGS=""
@@ -122,7 +131,7 @@ jobs:
             EXTRA_ARGS="$EXTRA_ARGS --save-blend"
           fi
 
-          /tmp/blender/blender --background --python scripts/build_scene.py -- \
+          /tmp/blender/blender --background --python-exit-code 1 --python "${{ inputs.script }}" -- \
             --output-dir outputs \
             --mode "${{ inputs.mode }}" \
             --samples "${{ inputs.samples }}" \

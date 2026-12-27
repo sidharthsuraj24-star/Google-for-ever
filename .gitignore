@@ -16,6 +16,9 @@
 *.tar.gz
 *.zip
 
+# Keep compact game-ready exported .glb models under game/assets/
+!game/assets/*.glb
+
 # Render outputs
 outputs/
 renders/
@@ -38,6 +41,7 @@ __pycache__/
 .ipynb_checkpoints/
 .venv/
 venv/
+node_modules/
 
 # Secrets & OS
 .env
