@@ -64,9 +64,9 @@ def _mat(
     if carbon_weave:
         coord = nt.nodes.new("ShaderNodeTexCoord")
         checker = nt.nodes.new("ShaderNodeTexChecker")
-        checker.inputs["Scale"].default_value = 95.0
-        checker.inputs["Color1"].default_value = (0.018, 0.020, 0.025, 1.0)
-        checker.inputs["Color2"].default_value = (0.048, 0.052, 0.062, 1.0)
+        checker.inputs["Scale"].default_value = 180.0
+        checker.inputs["Color1"].default_value = (0.016, 0.018, 0.022, 1.0)
+        checker.inputs["Color2"].default_value = (0.038, 0.042, 0.050, 1.0)
         nt.links.new(coord.outputs["Object"], checker.inputs["Vector"])
         nt.links.new(checker.outputs["Color"], bsdf.inputs["Base Color"])
     return mat
@@ -231,45 +231,43 @@ def _build_central_tub_and_nose(mats, root) -> None:
     _box("CarbonFloor", (1.64, 2.98, 0.052), (0.0, -0.05, 0.145), mats["carbon"], root, bevel=0.012)
     for sx in (-1, 1):
         # Sweeping sculpted white door/side blade floating cleanly above the dark Venturi channel
-        _box(f"SideFlankUpper_{sx}", (0.14, 1.24, 0.24), (sx * 0.68, -0.02, 0.64), mats["white"], root, rot=(math.radians(4), sx * math.radians(-14), sx * math.radians(5)), bevel=0.036)
-        # Sleek recessed inner Venturi shadow cavity (tucked well inward so it never looks like a flat block!)
-        _box(f"TunnelCore_{sx}", (0.28, 1.28, 0.34), (sx * 0.54, -0.18, 0.34), mats["carbon_matte"], root, bevel=0.018)
+        _box(f"SideFlankUpper_{sx}", (0.14, 1.24, 0.24), (sx * 0.68, -0.02, 0.66), mats["white"], root, rot=(math.radians(4), sx * math.radians(-14), sx * math.radians(5)), bevel=0.036)
+        # Sleek recessed inner Venturi shadow cavity tucked well inward
+        _box(f"TunnelCore_{sx}", (0.26, 1.26, 0.32), (sx * 0.50, -0.18, 0.33), mats["carbon_matte"], root, bevel=0.018)
         # Lower sculpted carbon side skirt lip sweeping into rear diffuser
         _box(f"SideSkirt_{sx}", (0.24, 1.56, 0.055), (sx * 0.80, -0.06, 0.172), mats["carbon"], root, bevel=0.010)
         # Thin angled carbon aero bargeboard sweeping out behind front wheel
-        _box(f"Bargeboard_{sx}", (0.045, 0.54, 0.30), (sx * 0.83, 0.72, 0.30), mats["carbon"], root, rot=(math.radians(26), sx * math.radians(16), sx * math.radians(-20)), bevel=0.008)
+        _box(f"Bargeboard_{sx}", (0.042, 0.52, 0.28), (sx * 0.82, 0.72, 0.29), mats["carbon"], root, rot=(math.radians(26), sx * math.radians(16), sx * math.radians(-20)), bevel=0.008)
         _box(f"SideWinglet_{sx}", (0.18, 0.14, 0.020), (sx * 0.90, 0.62, 0.54), mats["carbon"], root, rot=(math.radians(-6), 0, sx * math.radians(-14)), bevel=0.004)
 
 
-def _build_fender_arch_pod(name: str, sx: float, yc: float, wheel_r: float, x_center: float, length: float, width: float, z_peak: float, is_rear: bool, mats, root) -> None:
-    """Open-faced high-arched sculptural wheel arch shell (NEVER covers the wheel face like a bubble skirt!)."""
+def _build_fender_arch_pod(name: str, sx: float, yc: float, wheel_r: float, x_abs: float, length: float, width: float, z_peak: float, is_rear: bool, mats, root) -> None:
+    """Open-faced high-arched sculptural wheel arch shell mirrored strictly via sx * x_abs."""
+    x_center = sx * abs(x_abs)
     bm = bmesh.new()
     segs = 20
-    # Arch wraps cleanly over TOP of wheel from front (-12 deg) up to 192 deg so the entire rim stays 100% open!
-    r_inner = wheel_r + 0.048
-    r_outer = wheel_r + (0.165 if is_rear else 0.145)
+    r_inner = wheel_r + 0.045
+    r_outer = wheel_r + (0.145 if is_rear else 0.125)
     z_hub = wheel_r
-    x_in = x_center - sx * (width * 0.62)
-    x_out = x_center + sx * (width * 0.50)
+    x_in = x_center - sx * (width * 0.66)
+    x_out = x_center + sx * (width * 0.44)
 
     rings = []
     for k in range(segs + 1):
         t = k / segs
-        ang = math.radians(-8 + t * 196)  # wraps cleanly front -> crown -> rear!
+        ang = math.radians(-6 + t * 192)
         ca, sa = math.cos(ang), math.sin(ang)
         y_in = yc + ca * r_inner
         z_in = max(0.24, z_hub + sa * r_inner)
-        y_out = yc + ca * (r_outer * (1.28 if is_rear else 1.24))
-        z_out = max(0.28, z_hub + sa * r_outer + (0.045 if sa > 0.2 else 0.0))
-        if not is_rear and ang > math.radians(100):
-            z_out += 0.02
-        x_lip = x_out + sx * (0.03 if abs(ca) < 0.55 else 0.0)
+        y_out = yc + ca * (r_outer * (1.14 if is_rear else 1.12))
+        z_out = max(0.27, z_hub + sa * r_outer + (0.040 if sa > 0.2 else 0.0))
+        x_lip = x_out + sx * (0.024 if abs(ca) < 0.55 else 0.0)
         x_crown = (x_in + x_out) * 0.5 - sx * 0.03
         rings.append([
             bm.verts.new((x_in, y_in, z_in)),
             bm.verts.new((x_in, y_out, z_out)),
-            bm.verts.new((x_crown, y_out, min(z_peak, z_out + 0.055))),
-            bm.verts.new((x_lip, y_in + ca * 0.04, z_in + sa * 0.03)),
+            bm.verts.new((x_crown, y_out, min(z_peak, z_out + 0.050))),
+            bm.verts.new((x_lip, y_in + ca * 0.035, z_in + sa * 0.025)),
         ])
 
     for k in range(segs):
@@ -282,23 +280,23 @@ def _build_fender_arch_pod(name: str, sx: float, yc: float, wheel_r: float, x_ce
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     _link(name, bm, mats["white"], root, smooth=True, subsurf=2)
 
-    # Subtle curved inner fender shoulder blending smoothly down into central body (NEVER blocking outer wheel!)
-    blend_x = x_in - sx * 0.05
-    _box(f"{name}_Bridge", (width * 0.85, length * 0.82, 0.24), (blend_x, yc, z_peak - 0.14), mats["white"], root, bevel=0.048)
+    # Low tucked inner shoulder connecting the arch pod smoothly into the central body (never poking above arch!)
+    blend_x = sx * (abs(x_abs) - width * 0.72)
+    _box(f"{name}_Bridge", (width * 0.68, length * 0.72, 0.16), (blend_x, yc, z_peak - 0.22), mats["white"], root, bevel=0.042)
 
     if not is_rear:
         # 4 sculpted shark-gill louvers on crown of front fender
         for k in range(4):
             ly = yc + 0.18 - k * 0.105
-            _box(f"{name}_Louver_{k}", (0.18, 0.024, 0.024), (x_center - sx * 0.04, ly, z_peak - 0.015), mats["carbon_matte"], root, rot=(math.radians(14), 0, sx * math.radians(-8)), bevel=0.004)
-        # Sleek teardrop projector headlight nested flush right down the forward slope of the front fender
-        hl_loc = (x_center - sx * 0.08, yc + wheel_r + 0.08, 0.65)
-        _box(f"{name}_HLHousing", (0.16, 0.30, 0.068), hl_loc, mats["headlight_body"], root, rot=(math.radians(-40), sx * math.radians(12), sx * math.radians(-10)), bevel=0.026)
-        for py, pr in ((0.06, 0.026), (-0.04, 0.022)):
-            _cyl(f"{name}_Proj_{py}", pr, pr, 0.036, 14, (hl_loc[0] - sx * 0.005, hl_loc[1] + py, hl_loc[2] + 0.016), (math.radians(52), 0, sx * math.radians(-10)), mats["headlight"], root)
+            _box(f"{name}_Louver_{k}", (0.17, 0.022, 0.020), (x_center - sx * 0.05, ly, z_peak - 0.030), mats["carbon_matte"], root, rot=(math.radians(12), 0, sx * math.radians(-8)), bevel=0.004)
+        # Sleek teardrop projector headlight nested flush on inner-front fender slope
+        hl_loc = (x_center - sx * 0.10, yc + wheel_r + 0.02, 0.68)
+        _box(f"{name}_HLHousing", (0.15, 0.28, 0.064), hl_loc, mats["headlight_body"], root, rot=(math.radians(-38), sx * math.radians(12), sx * math.radians(-12)), bevel=0.024)
+        for py, pr in ((0.055, 0.024), (-0.045, 0.020)):
+            _cyl(f"{name}_Proj_{py}", pr, pr, 0.034, 14, (hl_loc[0] - sx * 0.004, hl_loc[1] + py, hl_loc[2] + 0.015), (math.radians(52), 0, sx * math.radians(-12)), mats["headlight"], root)
         # White teardrop stalk mirror perched on rear shoulder of front fender
-        _box(f"{name}_MirrorStalk", (0.11, 0.038, 0.070), (x_center + sx * 0.12, yc - 0.56, 0.78), mats["carbon"], root, rot=(0, sx * math.radians(-20), 0), bevel=0.007)
-        _box(f"{name}_MirrorCap", (0.16, 0.105, 0.062), (x_center + sx * 0.19, yc - 0.56, 0.84), mats["white"], root, bevel=0.022)
+        _box(f"{name}_MirrorStalk", (0.11, 0.036, 0.068), (x_center + sx * 0.10, yc - 0.56, 0.77), mats["carbon"], root, rot=(0, sx * math.radians(-20), 0), bevel=0.007)
+        _box(f"{name}_MirrorCap", (0.16, 0.105, 0.060), (x_center + sx * 0.17, yc - 0.56, 0.83), mats["white"], root, bevel=0.022)
 
 
 def _build_carbon_canopy(mats, root) -> None:
@@ -333,8 +331,8 @@ def _build_carbon_canopy(mats, root) -> None:
     _loft_rings("CarbonCanopy", rings, [mats["carbon"], mats["glass"]], root, subsurf=2, mat_fn=canopy_mat, creases=[("ALL_J", [1, 7], 0.65)])
 
     # Non-overlapping clean carbon roof snorkel air scoop + separate recessed black intake mouth
-    _box("RoofSnorkel", (0.24, 0.42, 0.13), (0.0, -0.46, 1.215), mats["carbon"], root, rot=(math.radians(-6), 0, 0), bevel=0.030)
-    _box("SnorkelHole", (0.16, 0.06, 0.075), (0.0, -0.22, 1.215), mats["carbon_matte"], root, bevel=0.008)
+    _box("RoofSnorkel", (0.24, 0.40, 0.12), (0.0, -0.48, 1.235), mats["carbon"], root, rot=(math.radians(-6), 0, 0), bevel=0.030)
+    _box("SnorkelHole", (0.16, 0.055, 0.072), (0.0, -0.25, 1.235), mats["carbon_matte"], root, bevel=0.008)
 
     # Central endurance wiper blade on curved windshield
     _box("AeroWiper", (0.020, 0.50, 0.014), (0.08, 0.68, 0.96), mats["carbon_matte"], root, rot=(math.radians(32), 0, math.radians(-18)), bevel=0.003)
