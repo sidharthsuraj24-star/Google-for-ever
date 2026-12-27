@@ -9,6 +9,7 @@ on:
         default: "scripts/build_canada_snow_car_hq.py"
         type: choice
         options:
+          - scripts/build_valkyrie_hypercar_hq.py
           - scripts/build_canada_snow_car_hq.py
           - scripts/build_canada_snow_map_hq.py
           - scripts/build_canada_snow_props_hq.py
