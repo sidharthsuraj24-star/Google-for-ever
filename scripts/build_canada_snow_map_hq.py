@@ -28,7 +28,7 @@ if SCRIPT_DIR not in sys.path:
 
 from blender_utils import configure_cycles, create_camera, parse_script_args, reset_scene  # noqa: E402
 from build_canada_snow_car_hq import build_northstar_gtr  # noqa: E402
-from build_canada_snow_props_hq import build_boulder, build_pine  # noqa: E402
+from build_canada_snow_props_hq import build_alpine_pine, build_snow_boulder  # noqa: E402
 
 TEX_DIR = os.path.join(REPO_ROOT, "game", "textures", "snow")
 LAYOUT_PATH = os.path.join(REPO_ROOT, "kaggle", "canada_snow_layout.json")
