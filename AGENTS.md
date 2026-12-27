@@ -7,7 +7,8 @@ All 3D scene building and rendering run **headless in Google Colab** via Cycles 
 
 ## Architecture
 - **GitHub (`sidharthsuraj24-star/Google-for-ever`)**: source of truth for Python `bpy` scripts, Colab notebooks, configs, and docs.
-- **Google Colab**: executes `blender --background --python scripts/build_scene.py -- ...` on cloud GPUs.
+- **GitHub Actions (`.github/workflows/render_blender.yml`)**: autonomous cloud renderer (`ubuntu-latest`, 4 vCPU / 16 GB RAM, cached Blender 5.2 LTS) triggered directly by Antigravity via `gh workflow run` for fast preview renders, `.glb`, `.blend`, and visual inspection right in chat.
+- **Google Colab**: GPU accelerator (`OPTIX` / `CUDA`) for heavy high-sample stills and long MP4 turntable animations (notebook synced from GitHub).
 - **Google Drive**: caches the Linux Blender `.tar.xz` (~380 MB) and persists `.blend`, `.glb`, PNG frames, and MP4 renders.
 
 ## Rules for Changes

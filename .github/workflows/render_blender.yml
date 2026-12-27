@@ -1,0 +1,151 @@
+name: Render Blender in Cloud
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Render mode (preview, still, or turntable)"
+        required: false
+        default: "preview"
+        type: choice
+        options:
+          - preview
+          - still
+          - turntable
+      samples:
+        description: "Cycles samples per frame"
+        required: false
+        default: "16"
+        type: string
+      res_x:
+        description: "Render width (px)"
+        required: false
+        default: "640"
+        type: string
+      res_y:
+        description: "Render height (px)"
+        required: false
+        default: "360"
+        type: string
+      frames:
+        description: "Frame count (turntable mode only)"
+        required: false
+        default: "24"
+        type: string
+      export_glb:
+        description: "Export scene.glb for browser 3D viewing"
+        required: false
+        default: true
+        type: boolean
+      save_blend:
+        description: "Save scene.blend artifact"
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve Blender 5.2 LTS download URL
+        id: blender_url
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.request
+          from pathlib import Path
+
+          cfg = json.loads(Path("config.json").read_text(encoding="utf-8"))
+          series = cfg.get("blender_series", "5.2")
+          candidates = []
+          try:
+              index_url = f"https://download.blender.org/release/Blender{series}/"
+              html = urllib.request.urlopen(index_url, timeout=15).read().decode("utf-8", errors="ignore")
+              matches = re.findall(rf'blender-({re.escape(series)}\.\d+)-linux-x64\.tar\.xz', html)
+              if matches:
+                  latest = sorted(set(matches), key=lambda v: [int(x) for x in v.split(".")])[-1]
+                  candidates.append(f"{index_url}blender-{latest}-linux-x64.tar.xz")
+          except Exception as exc:
+              print(f"Auto-detect skipped: {exc}")
+
+          if cfg.get("blender_fallback_url"):
+              candidates.append(cfg["blender_fallback_url"])
+          if cfg.get("blender_secondary_fallback_url"):
+              candidates.append(cfg["blender_secondary_fallback_url"])
+
+          chosen = candidates[0]
+          filename = chosen.split("/")[-1]
+          version_key = filename.replace(".tar.xz", "")
+          print(f"Selected: {chosen}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"url={chosen}\n")
+              fh.write(f"filename={filename}\n")
+              fh.write(f"cache_key={version_key}\n")
+          PY
+
+      - name: Cache Blender binary
+        id: cache_blender
+        uses: actions/cache@v4
+        with:
+          path: /tmp/blender
+          key: blender-linux-x64-${{ steps.blender_url.outputs.cache_key }}
+
+      - name: Install headless shared libraries
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libice6 xz-utils ffmpeg
+
+      - name: Download and unpack Blender (if not cached)
+        if: steps.cache_blender.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/blender_dl /tmp/blender
+          curl -fSL -o "/tmp/blender_dl/${{ steps.blender_url.outputs.filename }}" "${{ steps.blender_url.outputs.url }}"
+          tar -xf "/tmp/blender_dl/${{ steps.blender_url.outputs.filename }}" -C /tmp/blender_dl
+          INNER=$(find /tmp/blender_dl -maxdepth 1 -type d -name "blender-*" | head -n 1)
+          mv "$INNER"/* /tmp/blender/
+          rm -rf /tmp/blender_dl
+
+      - name: Verify Blender version
+        run: /tmp/blender/blender --version
+
+      - name: Render scene headlessly with Cycles
+        run: |
+          mkdir -p outputs
+          EXTRA_ARGS=""
+          if [ "${{ inputs.export_glb }}" = "true" ]; then
+            EXTRA_ARGS="$EXTRA_ARGS --export-glb"
+          fi
+          if [ "${{ inputs.save_blend }}" = "true" ]; then
+            EXTRA_ARGS="$EXTRA_ARGS --save-blend"
+          fi
+
+          /tmp/blender/blender --background --python scripts/build_scene.py -- \
+            --output-dir outputs \
+            --mode "${{ inputs.mode }}" \
+            --samples "${{ inputs.samples }}" \
+            --res-x "${{ inputs.res_x }}" \
+            --res-y "${{ inputs.res_y }}" \
+            --frames "${{ inputs.frames }}" \
+            --device CPU \
+            $EXTRA_ARGS
+
+      - name: Encode turntable MP4 (when mode is turntable)
+        if: inputs.mode == 'turntable'
+        run: |
+          ffmpeg -y -framerate 24 -i outputs/frames/frame_%04d.png \
+            -c:v libx264 -pix_fmt yuv420p -crf 18 outputs/turntable.mp4
+
+      - name: Upload rendered outputs as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-outputs-${{ inputs.mode }}
+          path: |
+            outputs/*.png
+            outputs/*.glb
+            outputs/*.blend
+            outputs/*.mp4
+          if-no-files-found: error
+          retention-days: 14
