@@ -1,12 +1,15 @@
-"""Clean-room procedural Blender 5.2 builder for the Northstar GT Rally car.
+"""Clean-room procedural Blender 5.2 builder for the Northstar GT Rally car (v2 polished).
 
-Designed specifically for the Canada Snow open-world rally & drift game.
+Uses multi-material face assignments directly on the lofted Subsurf body shell for
+flush, zero-gap windshield/rear/side glass and racing stripe livery — plus deeply
+recessed 6-spoke rally wheels with visible discs & gold brake calipers.
+
 Coordinate convention inside Blender:
     +Y = forward nose, +X = right side, +Z = up.
     (glTF exporter converts automatically to Three.js: -Z forward, +X right, +Y up.)
 
-Separate pivoted objects are preserved for runtime animation:
-    BodyShell, Wheel_FL, Wheel_FR, Wheel_RL, Wheel_RR, Headlights, Taillights, Lightbar
+Separate pivoted objects preserved for runtime animation:
+    BodyShell, Wheel_FL, Wheel_FR, Wheel_RL, Wheel_RR
 """
 
 from __future__ import annotations
@@ -18,7 +21,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
@@ -62,59 +65,65 @@ def _make_materials() -> dict[str, bpy.types.Material]:
     return {
         "paint": make_principled_material(
             "Mat_RallyPaint",
-            base_color=(0.76, 0.08, 0.09, 1.0),  # Canadian Crimson Rally Red
-            metallic=0.58,
-            roughness=0.22,
+            base_color=(0.74, 0.06, 0.08, 1.0),
+            metallic=0.62,
+            roughness=0.20,
             coat=1.0,
-            coat_roughness=0.04,
+            coat_roughness=0.03,
         ),
         "accent": make_principled_material(
             "Mat_SnowWhiteAccent",
-            base_color=(0.90, 0.93, 0.97, 1.0),
+            base_color=(0.91, 0.94, 0.98, 1.0),
             metallic=0.18,
-            roughness=0.24,
-            coat=0.85,
-            coat_roughness=0.06,
+            roughness=0.22,
+            coat=0.90,
+            coat_roughness=0.05,
         ),
         "carbon": make_principled_material(
             "Mat_DarkTrim",
-            base_color=(0.045, 0.052, 0.062, 1.0),
-            metallic=0.25,
-            roughness=0.46,
-            coat=0.30,
+            base_color=(0.04, 0.046, 0.056, 1.0),
+            metallic=0.28,
+            roughness=0.42,
+            coat=0.35,
         ),
         "glass": make_principled_material(
             "Mat_TintedGlass",
-            base_color=(0.04, 0.08, 0.13, 1.0),
-            metallic=0.12,
-            roughness=0.06,
+            base_color=(0.03, 0.06, 0.11, 1.0),
+            metallic=0.22,
+            roughness=0.04,
             coat=1.0,
-            coat_roughness=0.02,
+            coat_roughness=0.01,
         ),
         "rubber": make_principled_material(
             "Mat_WinterTire",
-            base_color=(0.032, 0.034, 0.038, 1.0),
+            base_color=(0.03, 0.032, 0.036, 1.0),
             metallic=0.0,
             roughness=0.84,
         ),
         "rim": make_principled_material(
             "Mat_RallyRim",
-            base_color=(0.86, 0.80, 0.62, 1.0),  # Satin Rally Gold/Bronze
-            metallic=0.92,
-            roughness=0.24,
+            base_color=(0.88, 0.74, 0.42, 1.0),  # Satin Rally Gold
+            metallic=0.94,
+            roughness=0.22,
+        ),
+        "drum": make_principled_material(
+            "Mat_WheelDrum",
+            base_color=(0.05, 0.055, 0.065, 1.0),
+            metallic=0.6,
+            roughness=0.5,
         ),
         "caliper": make_principled_material(
             "Mat_BrakeCaliper",
-            base_color=(0.94, 0.68, 0.06, 1.0),
+            base_color=(0.94, 0.14, 0.10, 1.0),
             metallic=0.35,
-            roughness=0.28,
-            coat=0.7,
+            roughness=0.25,
+            coat=0.8,
         ),
         "metal": make_principled_material(
             "Mat_BrushedMetal",
-            base_color=(0.74, 0.78, 0.84, 1.0),
-            metallic=0.95,
-            roughness=0.26,
+            base_color=(0.76, 0.80, 0.86, 1.0),
+            metallic=0.96,
+            roughness=0.24,
         ),
         "headlight": make_principled_material(
             "Mat_Headlight",
@@ -127,50 +136,56 @@ def _make_materials() -> dict[str, bpy.types.Material]:
             "Mat_Foglight",
             base_color=(1.0, 0.86, 0.42, 1.0),
             roughness=0.1,
-            emission_color=(1.0, 0.78, 0.25, 1.0),
+            emission_color=(1.0, 0.78, 0.22, 1.0),
             emission_strength=5.5,
         ),
         "taillight": make_principled_material(
             "Mat_Taillight",
-            base_color=(0.95, 0.06, 0.04, 1.0),
+            base_color=(0.96, 0.06, 0.04, 1.0),
             roughness=0.12,
             emission_color=(1.0, 0.08, 0.04, 1.0),
-            emission_strength=5.0,
+            emission_strength=4.5,
         ),
     }
 
 
 def _build_body_shell(mats: dict[str, bpy.types.Material], root: bpy.types.Object) -> bpy.types.Object:
-    """Loft a widebody fastback rally coupe silhouette with wheel-arch clearance and crisp bevels."""
-    # Each slice: (y_pos, half_w_low, half_w_belt, half_w_roof, z_floor, z_belt, z_shoulder, z_roof)
+    """Loft a sleek widebody rally coupe with flush multi-material glass & racing stripe."""
+    # Slices from rear (-Y) to front (+Y):
+    # (y, w_low, w_belt, w_shoulder, w_roof, z_floor, z_belt, z_shoulder, z_roof)
     profiles = [
-        (-2.12, 0.74, 0.84, 0.62, 0.30, 0.76, 0.95, 0.98),   # Rear bumper / diffuser lip
-        (-1.88, 0.90, 0.96, 0.70, 0.24, 0.84, 1.01, 1.05),   # Rear deck corner
-        (-1.38, 0.96, 1.02, 0.72, 0.24, 0.88, 1.04, 1.18),   # Rear haunch over axle
-        (-0.82, 0.92, 0.98, 0.66, 0.23, 0.88, 1.02, 1.38),   # Fastback C-pillar
-        (-0.15, 0.90, 0.94, 0.65, 0.22, 0.86, 1.00, 1.43),   # Cabin peak / B-pillar
-        (0.55,  0.90, 0.94, 0.68, 0.22, 0.85, 0.99, 1.39),   # Windshield header
-        (1.02,  0.93, 0.97, 0.78, 0.23, 0.84, 0.97, 0.97),   # Base of windshield / cowl
-        (1.48,  0.94, 0.98, 0.76, 0.23, 0.79, 0.90, 0.90),   # Front fender swell
-        (1.94,  0.86, 0.90, 0.68, 0.22, 0.68, 0.79, 0.79),   # Hood drop / nose
-        (2.18,  0.74, 0.76, 0.56, 0.24, 0.56, 0.66, 0.66),   # Front bumper nose cone
+        (-2.08, 0.76, 0.86, 0.82, 0.62, 0.30, 0.70, 0.92, 0.94),   # 0: Rear fascia
+        (-1.84, 0.90, 0.96, 0.92, 0.70, 0.24, 0.74, 0.98, 1.02),   # 1: Rear deck edge
+        (-1.32, 0.96, 1.02, 0.98, 0.72, 0.24, 0.76, 1.02, 1.12),   # 2: Rear haunch / base of rear glass
+        (-0.82, 0.93, 0.98, 0.92, 0.67, 0.23, 0.78, 0.99, 1.36),   # 3: Rear glass top / C-pillar
+        (-0.18, 0.91, 0.95, 0.90, 0.65, 0.22, 0.78, 0.97, 1.41),   # 4: Cabin roof peak / B-pillar
+        (0.46,  0.91, 0.95, 0.90, 0.66, 0.22, 0.77, 0.96, 1.37),   # 5: Windshield header
+        (0.98,  0.94, 0.98, 0.93, 0.76, 0.23, 0.76, 0.94, 0.96),   # 6: Cowl / base of windshield
+        (1.48,  0.95, 0.99, 0.94, 0.74, 0.23, 0.72, 0.88, 0.89),   # 7: Front fender peak
+        (1.94,  0.86, 0.90, 0.84, 0.64, 0.22, 0.62, 0.75, 0.76),   # 8: Hood drop
+        (2.14,  0.74, 0.77, 0.70, 0.52, 0.24, 0.50, 0.62, 0.63),   # 9: Front nose bumper
     ]
 
+    # Material slots: 0=paint, 1=glass, 2=accent(stripe), 3=carbon(underbody)
     bm = bmesh.new()
     rings = []
-    for y, wl, wb, wr, zf, zb, zs, zr in profiles:
-        # 10-point symmetric cross-section going counter-clockwise looking from +Y
+    for y, wl, wb, ws, wr, zf, zb, zs, zr in profiles:
+        # 12 symmetric cross-section points going around perimeter
+        # 0: bottom-center, 1: R rocker, 2: R belt, 3: R shoulder, 4: R roof edge, 5: R stripe edge,
+        # 6: top-center? Better: 12 points with narrow center stripe vertices (width ±0.16):
+        st = min(0.17, wr * 0.35)
         pts = [
-            (0.0, y, zf),
-            (wl, y, zf + 0.04),
-            (wb, y, zb),
-            (wb * 0.96, y, zs),
-            (wr, y, zr),
-            (0.0, y, zr + 0.03),
-            (-wr, y, zr),
-            (-wb * 0.96, y, zs),
-            (-wb, y, zb),
-            (-wl, y, zf + 0.04),
+            (0.0, y, zf),            # 0 bottom center
+            (wl, y, zf + 0.04),      # 1 R lower sill
+            (wb, y, zb),             # 2 R belt
+            (ws, y, zs),             # 3 R shoulder (side glass bottom)
+            (wr, y, zr),             # 4 R roof edge (side glass top)
+            (st, y, zr + 0.025),     # 5 R center stripe edge
+            (-st, y, zr + 0.025),    # 6 L center stripe edge
+            (-wr, y, zr),            # 7 L roof edge
+            (-ws, y, zs),            # 8 L shoulder
+            (-wb, y, zb),            # 9 L belt
+            (-wl, y, zf + 0.04),     # 10 L lower sill
         ]
         rings.append([bm.verts.new(p) for p in pts])
 
@@ -179,23 +194,40 @@ def _build_body_shell(mats: dict[str, bpy.types.Material], root: bpy.types.Objec
         r0, r1 = rings[i], rings[i + 1]
         for j in range(n):
             jn = (j + 1) % n
-            bm.faces.new((r0[j], r0[jn], r1[jn], r1[j]))
+            face = bm.faces.new((r0[j], r0[jn], r1[jn], r1[j]))
+            # Assign material slot flush onto the exact lofted skin
+            if j in (0, 10):
+                face.material_index = 3  # Dark carbon undertray
+            elif i == 5 and j in (4, 5, 6):
+                face.material_index = 1  # Flush windshield!
+            elif i == 2 and j in (4, 5, 6):
+                face.material_index = 1  # Flush rear fastback glass!
+            elif i in (3, 4) and j in (3, 7):
+                face.material_index = 1  # Flush side greenhouse glass!
+            elif j == 5 and i in (3, 4, 6, 7, 8):
+                face.material_index = 2  # Flush snow-white racing stripe!
+            else:
+                face.material_index = 0  # Crimson metallic rally paint
 
-    # Cap rear and front
-    bm.faces.new(rings[0][::-1])
-    bm.faces.new(rings[-1])
+    f_rear = bm.faces.new(rings[0][::-1])
+    f_rear.material_index = 0
+    f_front = bm.faces.new(rings[-1])
+    f_front.material_index = 0
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    body = _link_mesh("BodyShell", bm, mats["paint"], root)
+    body = _link_mesh("BodyShell", bm, None, root)
+    body.data.materials.append(mats["paint"])
+    body.data.materials.append(mats["glass"])
+    body.data.materials.append(mats["accent"])
+    body.data.materials.append(mats["carbon"])
 
-    # Gentle subdivision + bevel modifier for crisp automotive reflections
     sub = body.modifiers.new("Subsurf", type="SUBSURF")
     sub.levels = 1
     sub.render_levels = 1
     return body
 
 
-def _add_box(name: str, size: tuple[float, float, float], location: tuple[float, float, float], mat: bpy.types.Material, parent: bpy.types.Object, rotation: tuple[float, float, float] = (0.0, 0.0, 0.0), bevel_width: float = 0.018) -> bpy.types.Object:
+def _add_box(name: str, size: tuple[float, float, float], location: tuple[float, float, float], mat: bpy.types.Material, parent: bpy.types.Object, rotation: tuple[float, float, float] = (0.0, 0.0, 0.0), bevel_width: float = 0.014) -> bpy.types.Object:
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Diagonal((size[0], size[1], size[2], 1.0)))
     if bevel_width > 0:
@@ -224,94 +256,117 @@ def _add_cylinder(name: str, radius: float, depth: float, segments: int, locatio
 
 
 def _build_body_details(mats: dict[str, bpy.types.Material], root: bpy.types.Object) -> None:
-    # Racing hood stripe & roof accent (white rally livery)
-    _add_box("LiveryStripe_Hood", (0.28, 1.08, 0.025), (0.0, 1.48, 0.90), mats["accent"], root, rotation=(math.radians(15), 0.0, 0.0), bevel_width=0.008)
-    _add_box("LiveryStripe_Roof", (0.28, 1.12, 0.028), (0.0, 0.14, 1.445), mats["accent"], root, bevel_width=0.008)
+    # Compact tucked front aero splitter & recessed intake grille
+    _add_box("FrontSplitter", (1.64, 0.24, 0.048), (0.0, 2.04, 0.22), mats["carbon"], root, bevel_width=0.012)
+    _add_box("FrontGrille", (0.98, 0.08, 0.16), (0.0, 2.11, 0.38), mats["carbon"], root, bevel_width=0.012)
 
-    # Tinted windshield, rear glass, and side glass inlays (slightly proud of body contour)
-    _add_box("Windshield", (1.36, 0.62, 0.04), (0.0, 0.78, 1.19), mats["glass"], root, rotation=(math.radians(40), 0.0, 0.0), bevel_width=0.01)
-    _add_box("RearWindow", (1.28, 0.78, 0.04), (0.0, -1.04, 1.24), mats["glass"], root, rotation=(math.radians(-28), 0.0, 0.0), bevel_width=0.01)
+    # Flush hood vents tilted to match hood slope (~-13 deg)
     for sx in (-1, 1):
-        _add_box(f"SideWindow_{'R' if sx > 0 else 'L'}", (0.06, 1.28, 0.34), (sx * 0.80, -0.08, 1.18), mats["glass"], root, rotation=(0.0, sx * math.radians(-18), 0.0), bevel_width=0.012)
+        _add_box(f"HoodVent_{'R' if sx > 0 else 'L'}", (0.26, 0.28, 0.024), (sx * 0.36, 1.56, 0.84), mats["carbon"], root, rotation=(math.radians(-14), 0.0, 0.0), bevel_width=0.005)
         # Side mirror
-        _add_box(f"MirrorStalk_{'R' if sx > 0 else 'L'}", (0.14, 0.06, 0.04), (sx * 0.94, 0.62, 0.96), mats["carbon"], root, bevel_width=0.008)
-        _add_box(f"MirrorCap_{'R' if sx > 0 else 'L'}", (0.15, 0.12, 0.085), (sx * 1.03, 0.60, 0.99), mats["paint"], root, bevel_width=0.018)
-        # Widebody side skirts + mudflaps
-        _add_box(f"SideSkirt_{'R' if sx > 0 else 'L'}", (0.12, 1.88, 0.10), (sx * 0.94, 0.0, 0.23), mats["carbon"], root, bevel_width=0.012)
-        _add_box(f"Mudflap_R_{'R' if sx > 0 else 'L'}", (0.30, 0.025, 0.22), (sx * 0.88, -1.78, 0.24), mats["paint"], root, bevel_width=0.005)
-        # Fender arch flare accents (clear of tires)
+        _add_box(f"MirrorStalk_{'R' if sx > 0 else 'L'}", (0.14, 0.055, 0.036), (sx * 0.90, 0.62, 0.94), mats["carbon"], root, bevel_width=0.008)
+        _add_box(f"MirrorCap_{'R' if sx > 0 else 'L'}", (0.14, 0.11, 0.075), (sx * 1.00, 0.60, 0.97), mats["paint"], root, bevel_width=0.018)
+        # Low-profile side skirt & red rally mudflaps
+        _add_box(f"SideSkirt_{'R' if sx > 0 else 'L'}", (0.09, 1.88, 0.085), (sx * 0.91, 0.02, 0.23), mats["carbon"], root, bevel_width=0.012)
+        _add_box(f"Mudflap_R_{'R' if sx > 0 else 'L'}", (0.27, 0.024, 0.22), (sx * 0.88, -1.78, 0.24), mats["paint"], root, bevel_width=0.005)
+        # Sleek arch lip trim above wheel tops
         for ay, tag in ((1.38, "F"), (-1.34, "R")):
-            _add_box(f"ArchFlare_{tag}_{'R' if sx > 0 else 'L'}", (0.12, 0.84, 0.14), (sx * 0.98, ay, 0.66), mats["carbon"], root, bevel_width=0.02)
+            _add_box(f"ArchTrim_{tag}_{'R' if sx > 0 else 'L'}", (0.08, 0.78, 0.07), (sx * 0.95, ay, 0.73), mats["carbon"], root, bevel_width=0.018)
 
-    # Front aero splitter, intake grille, and twin hood vents
-    _add_box("FrontSplitter", (1.84, 0.40, 0.055), (0.0, 2.08, 0.20), mats["carbon"], root, bevel_width=0.01)
-    _add_box("FrontGrille", (1.06, 0.08, 0.20), (0.0, 2.15, 0.41), mats["carbon"], root, bevel_width=0.01)
+    # Tucked rear diffuser + dual brushed exhaust tips
+    _add_box("RearDiffuser", (1.46, 0.18, 0.14), (0.0, -2.02, 0.28), mats["carbon"], root, bevel_width=0.015)
     for sx in (-1, 1):
-        _add_box(f"HoodVent_{'R' if sx > 0 else 'L'}", (0.28, 0.30, 0.03), (sx * 0.36, 1.56, 0.86), mats["carbon"], root, rotation=(math.radians(15), 0.0, 0.0), bevel_width=0.006)
-
-    # Rear diffuser + dual exhaust pipes
-    _add_box("RearDiffuser", (1.68, 0.24, 0.16), (0.0, -2.06, 0.28), mats["carbon"], root, bevel_width=0.015)
-    for sx in (-1, 1):
-        _add_cylinder(f"Exhaust_{'R' if sx > 0 else 'L'}", 0.055, 0.22, 20, (sx * 0.44, -2.18, 0.29), (math.radians(90), 0.0, 0.0), mats["metal"], root)
+        _add_cylinder(f"Exhaust_{'R' if sx > 0 else 'L'}", 0.052, 0.18, 20, (sx * 0.42, -2.11, 0.28), (math.radians(90), 0.0, 0.0), mats["metal"], root)
 
     # Rally GT Rear Wing Spoiler
     for sx in (-1, 1):
-        _add_box(f"SpoilerStrut_{'R' if sx > 0 else 'L'}", (0.05, 0.22, 0.34), (sx * 0.48, -1.90, 1.18), mats["carbon"], root, rotation=(math.radians(-14), 0.0, 0.0), bevel_width=0.008)
-        _add_box(f"SpoilerEndplate_{'R' if sx > 0 else 'L'}", (0.035, 0.36, 0.20), (sx * 0.86, -1.95, 1.34), mats["paint"], root, bevel_width=0.006)
-    _add_box("SpoilerBlade", (1.74, 0.30, 0.048), (0.0, -1.95, 1.34), mats["carbon"], root, rotation=(math.radians(8), 0.0, 0.0), bevel_width=0.01)
+        _add_box(f"SpoilerStrut_{'R' if sx > 0 else 'L'}", (0.048, 0.20, 0.34), (sx * 0.48, -1.86, 1.15), mats["carbon"], root, rotation=(math.radians(-14), 0.0, 0.0), bevel_width=0.008)
+        _add_box(f"SpoilerEndplate_{'R' if sx > 0 else 'L'}", (0.03, 0.34, 0.18), (sx * 0.83, -1.91, 1.31), mats["paint"], root, bevel_width=0.006)
+    _add_box("SpoilerBlade", (1.68, 0.28, 0.045), (0.0, -1.91, 1.31), mats["carbon"], root, rotation=(math.radians(8), 0.0, 0.0), bevel_width=0.01)
 
-    # Roof rally rack + LED light bar housing
+    # Low-profile roof rack + LED lightbar sitting cleanly on cabin roof
     for sx in (-1, 1):
-        _add_box(f"RoofRail_{'R' if sx > 0 else 'L'}", (0.045, 0.96, 0.045), (sx * 0.46, 0.08, 1.48), mats["carbon"], root, bevel_width=0.008)
-    _add_box("RoofCross_F", (0.98, 0.06, 0.04), (0.0, 0.48, 1.50), mats["carbon"], root, bevel_width=0.008)
-    _add_box("RoofCross_R", (0.98, 0.06, 0.04), (0.0, -0.32, 1.50), mats["carbon"], root, bevel_width=0.008)
-    _add_box("LightbarHousing", (0.92, 0.11, 0.085), (0.0, 0.56, 1.53), mats["carbon"], root, bevel_width=0.01)
-    _add_box("Lightbar", (0.84, 0.03, 0.055), (0.0, 0.615, 1.53), mats["headlight"], root, bevel_width=0.006)
+        _add_box(f"RoofRail_{'R' if sx > 0 else 'L'}", (0.042, 0.88, 0.042), (sx * 0.44, 0.08, 1.44), mats["carbon"], root, bevel_width=0.008)
+    _add_box("RoofCross_F", (0.92, 0.055, 0.038), (0.0, 0.46, 1.455), mats["carbon"], root, bevel_width=0.008)
+    _add_box("RoofCross_R", (0.92, 0.055, 0.038), (0.0, -0.30, 1.455), mats["carbon"], root, bevel_width=0.008)
+    _add_box("LightbarHousing", (0.86, 0.09, 0.075), (0.0, 0.52, 1.49), mats["carbon"], root, bevel_width=0.01)
+    _add_box("Lightbar", (0.78, 0.03, 0.048), (0.0, 0.568, 1.49), mats["headlight"], root, bevel_width=0.006)
 
-    # Glowing Headlights, Amber Rally Fog Lamps, and Full-Width Tail Light Bar
+    # Headlights, amber rally fog lamps, and full-width tail light bar (tucked flush)
     for sx in (-1, 1):
-        _add_box(f"Headlight_{'R' if sx > 0 else 'L'}", (0.34, 0.09, 0.095), (sx * 0.60, 2.13, 0.60), mats["headlight"], root, rotation=(math.radians(8), 0.0, sx * math.radians(-14)), bevel_width=0.012)
-        _add_cylinder(f"Foglight_{'R' if sx > 0 else 'L'}", 0.075, 0.07, 20, (sx * 0.24, 2.19, 0.43), (math.radians(90), 0.0, 0.0), mats["foglight"], root)
-    _add_box("TaillightBar", (1.58, 0.07, 0.085), (0.0, -2.10, 0.78), mats["taillight"], root, bevel_width=0.012)
+        _add_box(f"Headlight_{'R' if sx > 0 else 'L'}", (0.30, 0.08, 0.082), (sx * 0.56, 2.09, 0.57), mats["headlight"], root, rotation=(math.radians(-6), 0.0, sx * math.radians(-12)), bevel_width=0.012)
+        _add_cylinder(f"Foglight_{'R' if sx > 0 else 'L'}", 0.068, 0.06, 20, (sx * 0.22, 2.13, 0.40), (math.radians(90), 0.0, 0.0), mats["foglight"], root)
+    _add_box("TaillightBar", (1.46, 0.06, 0.078), (0.0, -2.05, 0.74), mats["taillight"], root, bevel_width=0.012)
 
 
 def _build_wheel(name: str, location: tuple[float, float, float], mats: dict[str, bpy.types.Material], root: bpy.types.Object, is_right: bool) -> bpy.types.Object:
-    """Create a pivoted wheel assembly whose local origin sits cleanly at the axle center."""
-    wheel_pivot = bpy.data.objects.new(name, None)
-    wheel_pivot.empty_display_size = 0.2
-    wheel_pivot.location = location
-    bpy.context.collection.objects.link(wheel_pivot)
-    wheel_pivot.parent = root
+    """Create a deep-dish 6-spoke rally gold wheel with visible recessed rotor & red caliper."""
+    pivot = bpy.data.objects.new(name, None)
+    pivot.empty_display_size = 0.2
+    pivot.location = location
+    bpy.context.collection.objects.link(pivot)
+    pivot.parent = root
 
     radius = 0.37
     width = 0.28
     rot_y90 = (0.0, math.radians(90), 0.0)
+    side = 1.0 if is_right else -1.0
 
-    # Winter tire torus-like beveled cylinder
+    # Deep winter rubber tire
     bm_tire = bmesh.new()
     bmesh.ops.create_cone(bm_tire, cap_ends=True, cap_tris=False, segments=32, radius1=radius, radius2=radius, depth=width)
-    bmesh.ops.bevel(bm_tire, geom=list(bm_tire.edges), offset=0.045, segments=3, affect="EDGES", clamp_overlap=True)
-    tire = _link_mesh(f"{name}_Tire", bm_tire, mats["rubber"], wheel_pivot)
+    bmesh.ops.bevel(bm_tire, geom=list(bm_tire.edges), offset=0.048, segments=3, affect="EDGES", clamp_overlap=True)
+    tire = _link_mesh(f"{name}_Tire", bm_tire, mats["rubber"], pivot)
     tire.rotation_euler = rot_y90
 
-    # Deep alloy rim barrel
-    side = 1.0 if is_right else -1.0
-    rim = _add_cylinder(f"{name}_Rim", radius * 0.65, width * 0.94, 24, (side * 0.01, 0.0, 0.0), rot_y90, mats["rim"], wheel_pivot)
+    # Dark recessed inner barrel (leaves outer face open visually for spokes & caliper)
+    _add_cylinder(f"{name}_Drum", radius * 0.68, width * 0.76, 24, (-side * 0.025, 0.0, 0.0), rot_y90, mats["drum"], pivot)
 
-    # 6 rally spokes
+    # Outer gold lip ring (torus so center stays hollowed out!)
+    bm_lip = bmesh.new()
+    major = radius * 0.66
+    minor = 0.024
+    maj_seg, min_seg = 28, 12
+    ring_verts = []
+    for i in range(maj_seg):
+        a = (i / maj_seg) * math.tau
+        ca, sa = math.cos(a), math.sin(a)
+        sub = []
+        for j in range(min_seg):
+            b = (j / min_seg) * math.tau
+            cb, sb = math.cos(b), math.sin(b)
+            r = major + minor * cb
+            sub.append(bm_lip.verts.new((side * (width * 0.44 + minor * sb), r * ca, r * sa)))
+        ring_verts.append(sub)
+    for i in range(maj_seg):
+        ni = (i + 1) % maj_seg
+        for j in range(min_seg):
+            nj = (j + 1) % min_seg
+            bm_lip.faces.new((ring_verts[i][j], ring_verts[ni][j], ring_verts[ni][nj], ring_verts[i][nj]))
+    _link_mesh(f"{name}_Lip", bm_lip, mats["rim"], pivot)
+
+    # Brake disc & bright red rally caliper visible behind spokes
+    _add_cylinder(f"{name}_Disc", radius * 0.48, 0.032, 24, (side * 0.068, 0.0, 0.0), rot_y90, mats["metal"], pivot)
+    _add_box(f"{name}_Caliper", (0.048, 0.12, 0.18), (side * 0.088, -0.14, 0.05), mats["caliper"], pivot, bevel_width=0.01)
+
+    # 6 crisp outward rally spokes proud of the dark drum & rotor
     for i in range(6):
         ang = i * (math.pi / 3.0)
-        sy = math.cos(ang) * radius * 0.32
-        sz = math.sin(ang) * radius * 0.32
-        spoke = _add_box(f"{name}_Spoke{i}", (0.04, 0.055, radius * 0.62), (side * (width * 0.42), sy, sz), mats["rim"], wheel_pivot, rotation=(ang + math.pi / 2.0, 0.0, 0.0), bevel_width=0.008)
+        sy = math.cos(ang) * radius * 0.34
+        sz = math.sin(ang) * radius * 0.34
+        _add_box(
+            f"{name}_Spoke{i}",
+            (0.036, 0.048, radius * 0.62),
+            (side * (width * 0.44), sy, sz),
+            mats["rim"],
+            pivot,
+            rotation=(ang + math.pi / 2.0, 0.0, 0.0),
+            bevel_width=0.008,
+        )
 
-    # Center hub cap
-    _add_cylinder(f"{name}_Hub", 0.075, 0.06, 16, (side * (width * 0.45), 0.0, 0.0), rot_y90, mats["carbon"], wheel_pivot)
-
-    # Brake disc & gold caliper tucked slightly inboard
-    _add_cylinder(f"{name}_Disc", radius * 0.48, 0.04, 20, (-side * 0.02, 0.0, 0.0), rot_y90, mats["metal"], wheel_pivot)
-    _add_box(f"{name}_Caliper", (0.08, 0.14, 0.18), (side * 0.04, -0.14, 0.05), mats["caliper"], wheel_pivot, bevel_width=0.012)
-    return wheel_pivot
+    # Center lock hub cap
+    _add_cylinder(f"{name}_Hub", 0.072, 0.055, 16, (side * (width * 0.46), 0.0, 0.0), rot_y90, mats["carbon"], pivot)
+    return pivot
 
 
 def build_northstar_car() -> bpy.types.Object:
@@ -322,27 +377,18 @@ def build_northstar_car() -> bpy.types.Object:
     _build_body_shell(mats, root)
     _build_body_details(mats, root)
 
-    # Wheel positions resting flush on Z=0 (radius = 0.37)
-    _build_wheel("Wheel_FL", (-0.92, 1.38, 0.37), mats, root, is_right=False)
-    _build_wheel("Wheel_FR", (0.92, 1.38, 0.37), mats, root, is_right=True)
-    _build_wheel("Wheel_RL", (-0.94, -1.34, 0.37), mats, root, is_right=False)
-    _build_wheel("Wheel_RR", (0.94, -1.34, 0.37), mats, root, is_right=True)
+    _build_wheel("Wheel_FL", (-0.90, 1.38, 0.37), mats, root, is_right=False)
+    _build_wheel("Wheel_FR", (0.90, 1.38, 0.37), mats, root, is_right=True)
+    _build_wheel("Wheel_RL", (-0.92, -1.34, 0.37), mats, root, is_right=False)
+    _build_wheel("Wheel_RR", (0.92, -1.34, 0.37), mats, root, is_right=True)
     return root
 
 
 def _build_snow_stage() -> None:
-    """Create a frosty alpine studio floor for Cycles preview renders (excluded from .glb export)."""
     bm = bmesh.new()
     bmesh.ops.create_grid(bm, x_segments=12, y_segments=12, size=18.0)
-    snow_mat = make_principled_material(
-        "Stage_SnowFloor",
-        base_color=(0.76, 0.83, 0.92, 1.0),
-        metallic=0.0,
-        roughness=0.62,
-        coat=0.18,
-    )
-    stage = _link_mesh("Stage_SnowFloor", bm, snow_mat)
-    stage.location = (0.0, 0.0, 0.0)
+    snow_mat = make_principled_material("Stage_SnowFloor", base_color=(0.76, 0.83, 0.92, 1.0), roughness=0.62, coat=0.18)
+    _link_mesh("Stage_SnowFloor", bm, snow_mat)
 
 
 def _export_car_glb(filepath: str, root: bpy.types.Object) -> None:
@@ -355,14 +401,7 @@ def _export_car_glb(filepath: str, root: bpy.types.Object) -> None:
             select_tree(child)
 
     select_tree(root)
-    bpy.ops.export_scene.gltf(
-        filepath=filepath,
-        export_format="GLB",
-        use_selection=True,
-        export_apply=True,
-        export_yup=True,
-    )
-    print(f"[build_canada_snow_car] Exported GLB: {filepath}")
+    bpy.ops.export_scene.gltf(filepath=filepath, export_format="GLB", use_selection=True, export_apply=True, export_yup=True)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -383,19 +422,14 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = parse_script_args(build_parser())
     os.makedirs(args.output_dir, exist_ok=True)
-
     scene = reset_scene()
     car_root = build_northstar_car()
 
     if args.save_blend:
-        blend_path = os.path.join(args.output_dir, "northstar_gt_rally.blend")
-        bpy.ops.wm.save_as_mainfile(filepath=blend_path)
-        print(f"[build_canada_snow_car] Saved .blend: {blend_path}")
-
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(args.output_dir, "northstar_gt_rally.blend"))
     if args.export_glb:
         _export_car_glb(os.path.join(args.output_dir, "northstar_gt_rally.glb"), car_root)
 
-    # Add alpine studio stage & crisp winter sky lighting only for Cycles preview renders
     _build_snow_stage()
     setup_studio_world(scene, top_color=(0.08, 0.16, 0.30, 1.0), bottom_color=(0.30, 0.38, 0.50, 1.0), strength=1.1)
     target = (0.0, 0.0, 0.72)
@@ -406,14 +440,14 @@ def main() -> None:
     pref = ("OPTIX", "CUDA", "CPU") if args.device.upper() == "AUTO" else (args.device.upper(), "CPU")
     configure_cycles(scene, samples=args.samples, res_x=args.res_x, res_y=args.res_y, device_preference=pref, fps=args.fps)
 
-    hero_cam = create_camera("HeroCamera", (4.5, 5.1, 1.85), target, lens=45.0)
+    hero_cam = create_camera("HeroCamera", (4.7, 5.0, 1.75), target, lens=45.0)
     scene.camera = hero_cam
 
     if args.mode == "preview":
         views = [
-            ("preview_front.png", (4.5, 5.1, 1.85), 45.0),
-            ("preview_angle.png", (-4.8, -4.6, 1.95), 44.0),
-            ("preview_top.png", (0.0, 1.4, 7.2), 38.0),
+            ("preview_front.png", (4.7, 5.0, 1.75), 45.0),
+            ("preview_angle.png", (-4.9, -4.5, 1.85), 44.0),
+            ("preview_top.png", (0.0, 1.4, 7.6), 38.0),
         ]
         for fname, loc, lens in views:
             cam = create_camera(f"Cam_{fname}", loc, target, lens=lens)
