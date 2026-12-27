@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1522" />
+  <title>Northstar: Canada Snow — Open-World Rally &amp; Drift</title>
+  <meta name="description" content="Open-world alpine snow rally and ice-drift simulator built with clean-room Blender 5.2 assets and Three.js." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1522'/%3E%3Cpath d='M5 25L13 10l5 9 3-5 6 11z' fill='%23e8f1fb'/%3E%3Cpath d='M13 10l3.2 5.7-2.6 1.5-2.6-2.5z' fill='%23d93829'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.min.js",
+        "three/addons/": "./vendor/three/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Northstar Canada Snow 3D Driving View"></canvas>
+
+  <!-- Title / Start Overlay -->
+  <section id="title-overlay" class="overlay" aria-label="Start Screen">
+    <div class="title-card">
+      <p class="eyebrow">GOOGLE FOR EVER · BIOME 01</p>
+      <h1 class="game-title">CANADA<br /><span>SNOW</span></h1>
+      <p class="subtitle">Open-world alpine rally pass, black-ice lake arena &amp; deep-powder trails. Powered by cloud-built Blender 5.2 assets.</p>
+
+      <div class="mode-row" role="group" aria-label="Handling Tune">
+        <button class="chip" data-tune="grip" type="button">GRIP</button>
+        <button class="chip active" data-tune="rally" type="button">RALLY</button>
+        <button class="chip" data-tune="drift" type="button">DRIFT</button>
+      </div>
+
+      <button id="btn-drive" class="btn-primary" type="button">DRIVE</button>
+
+      <div class="controls-legend">
+        <span><kbd>W A S D</kbd> / Arrows Drive</span>
+        <span><kbd>Space</kbd> Handbrake</span>
+        <span><kbd>Shift</kbd> Boost</span>
+        <span><kbd>C</kbd> Camera</span>
+        <span><kbd>T</kbd> Weather</span>
+        <span><kbd>R</kbd> Reset</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Minimal Active HUD -->
+  <div id="hud" class="hud hidden" aria-live="polite">
+    <!-- Top Left: Biome & Quick Controls -->
+    <div class="hud-top-left">
+      <div class="location-tag">
+        <span class="loc-title">CANADA SNOW</span>
+        <span id="hud-surface" class="surface-badge surface-snow">HARD SNOW</span>
+      </div>
+      <div class="quick-actions">
+        <button id="btn-weather" class="hud-btn" type="button" title="Cycle Weather (T)">ALPINE DAY</button>
+        <button id="btn-tune" class="hud-btn" type="button" title="Cycle Handling Tune (H)">RALLY</button>
+        <button id="btn-camera" class="hud-btn" type="button" title="Cycle Camera (C)">CHASE</button>
+        <button id="btn-audio" class="hud-btn" type="button" title="Toggle Audio (M)">SFX ON</button>
+        <button id="btn-reset" class="hud-btn" type="button" title="Reset to Road (R)">RESET</button>
+      </div>
+    </div>
+
+    <!-- Top Center: Drift Score & Lap Timer -->
+    <div class="hud-top-center">
+      <div id="drift-banner" class="drift-banner hidden">
+        <span class="drift-label">DRIFT</span>
+        <span id="drift-live" class="drift-live">0</span>
+        <span id="drift-mult" class="drift-mult">×1</span>
+      </div>
+      <div class="stats-strip">
+        <div class="stat-item"><span class="stat-k">SCORE</span><span id="hud-score" class="stat-v">0</span></div>
+        <div class="stat-item"><span class="stat-k">BEST</span><span id="hud-best" class="stat-v">0</span></div>
+        <div class="stat-item"><span class="stat-k">CHECKPOINTS</span><span id="hud-cp" class="stat-v">0 / 6</span></div>
+      </div>
+    </div>
+
+    <!-- Top Right: Mini-map -->
+    <div class="hud-top-right">
+      <canvas id="minimap" width="148" height="148" aria-label="Alpine map radar"></canvas>
+    </div>
+
+    <!-- Bottom Right: Speedometer & Boost -->
+    <div class="hud-bottom-right">
+      <div class="speed-cluster">
+        <div class="rpm-bar-wrap"><div id="rpm-fill" class="rpm-fill"></div></div>
+        <div class="speed-main">
+          <span id="hud-speed" class="speed-num">0</span>
+          <div class="speed-meta">
+            <span class="speed-unit">KM/H</span>
+            <span id="hud-gear" class="gear-pill">N</span>
+          </div>
+        </div>
+        <div class="boost-row">
+          <span class="boost-label">BOOST</span>
+          <div class="boost-track"><div id="boost-fill" class="boost-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Left: Asset status / subtle prompt -->
+    <div class="hud-bottom-left">
+      <span id="asset-status" class="asset-status">Loading Northstar GT Rally…</span>
+    </div>
+
+    <!-- Touch Controls (Mobile / Narrow screens) -->
+    <div id="touch-controls" class="touch-controls" aria-label="Touch Driving Controls">
+      <div class="touch-group touch-left">
+        <button id="t-left" class="touch-btn" type="button" aria-label="Steer Left">◀</button>
+        <button id="t-right" class="touch-btn" type="button" aria-label="Steer Right">▶</button>
+      </div>
+      <div class="touch-group touch-right">
+        <button id="t-drift" class="touch-btn touch-small" type="button" aria-label="Handbrake">DRIFT</button>
+        <button id="t-boost" class="touch-btn touch-small" type="button" aria-label="Boost">BOOST</button>
+        <button id="t-brake" class="touch-btn" type="button" aria-label="Brake">BRK</button>
+        <button id="t-gas" class="touch-btn touch-gas" type="button" aria-label="Gas">GAS</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

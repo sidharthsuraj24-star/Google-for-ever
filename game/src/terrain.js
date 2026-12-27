@@ -1,0 +1,167 @@
+// Clean-room mathematical Canada Snow open-world terrain, alpine rally loop, and frozen glacial lake.
+
+export const WORLD_RADIUS = 310;
+export const ROAD_HALF_WIDTH = 7.4;
+export const SHOULDER_HALF_WIDTH = 12.2;
+export const LAKE_CENTER = { x: -82, z: 54 };
+export const LAKE_RX = 56;
+export const LAKE_RZ = 42;
+export const LAKE_Y = 0.0;
+
+// Smooth closed rally loop control points around the valley and lakeside pass
+const CONTROL_POINTS = [
+  [0, -142],
+  [92, -138],
+  [162, -74],
+  [168, 18],
+  [124, 108],
+  [44, 152],
+  [-48, 146],
+  [-136, 118],
+  [-168, 38],
+  [-142, -52],
+  [-86, -124],
+];
+
+function catmullRom(p0, p1, p2, p3, t) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return 0.5 * (
+    (2 * p1) +
+    (-p0 + p2) * t +
+    (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+    (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+  );
+}
+
+// Precompute dense spline samples for fast distance & elevation lookups
+export const ROAD_SAMPLES = [];
+const SUBDIV = 28;
+const nCtrl = CONTROL_POINTS.length;
+for (let i = 0; i < nCtrl; i++) {
+  const p0 = CONTROL_POINTS[(i - 1 + nCtrl) % nCtrl];
+  const p1 = CONTROL_POINTS[i];
+  const p2 = CONTROL_POINTS[(i + 1) % nCtrl];
+  const p3 = CONTROL_POINTS[(i + 2) % nCtrl];
+  for (let s = 0; s < SUBDIV; s++) {
+    const t = s / SUBDIV;
+    const x = catmullRom(p0[0], p1[0], p2[0], p3[0], t);
+    const z = catmullRom(p0[1], p1[1], p2[1], p3[1], t);
+    // Gentle alpine elevation change: stays low near the frozen lake (-X, +Z), climbs in the north/east ridge
+    const elev = 2.6 + Math.sin((i + t) * (Math.PI * 2 / nCtrl) - 0.5) * 4.4 + Math.cos((i + t) * 1.15) * 2.2;
+    const lakeFactor = lakeMask(x, z);
+    const h = Math.max(LAKE_Y + 0.55, elev * (1 - lakeFactor * 0.72));
+    ROAD_SAMPLES.push({ x, z, y: h });
+  }
+}
+
+// Compute tangents & checkpoint indices
+for (let i = 0; i < ROAD_SAMPLES.length; i++) {
+  const prev = ROAD_SAMPLES[(i - 1 + ROAD_SAMPLES.length) % ROAD_SAMPLES.length];
+  const next = ROAD_SAMPLES[(i + 1) % ROAD_SAMPLES.length];
+  const dx = next.x - prev.x;
+  const dz = next.z - prev.z;
+  const len = Math.hypot(dx, dz) || 1;
+  ROAD_SAMPLES[i].tx = dx / len;
+  ROAD_SAMPLES[i].tz = dz / len;
+}
+
+export const CHECKPOINTS = [0, 52, 104, 156, 208, 260].map((idx, k) => {
+  const p = ROAD_SAMPLES[idx % ROAD_SAMPLES.length];
+  return { id: k, x: p.x, z: p.z, y: p.y, tx: p.tx, tz: p.tz };
+});
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+export function lakeMask(x, z) {
+  const dx = (x - LAKE_CENTER.x) / LAKE_RX;
+  const dz = (z - LAKE_CENTER.z) / LAKE_RZ;
+  const d = Math.hypot(dx, dz);
+  return 1 - smoothstep(0.84, 1.18, d);
+}
+
+function nearestRoad(x, z) {
+  let bestD2 = Infinity;
+  let bestIdx = 0;
+  for (let i = 0; i < ROAD_SAMPLES.length; i++) {
+    const p = ROAD_SAMPLES[i];
+    const dx = x - p.x;
+    const dz = z - p.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      bestIdx = i;
+    }
+  }
+  return { sample: ROAD_SAMPLES[bestIdx], dist: Math.sqrt(bestD2), index: bestIdx };
+}
+
+function rawMountainHeight(x, z) {
+  const r = Math.hypot(x, z);
+  const hills =
+    Math.sin(x * 0.018) * Math.cos(z * 0.015) * 6.5 +
+    Math.sin((x + z) * 0.009) * 5.2 +
+    Math.cos(x * 0.043 - z * 0.037) * 1.6;
+  const ridge = smoothstep(182, 310, r) * (32 + 18 * Math.sin(Math.atan2(z, x) * 5.0 + 0.4) ** 2);
+  return 2.4 + hills * 0.72 + ridge;
+}
+
+export function sampleWorld(x, z) {
+  const road = nearestRoad(x, z);
+  const lake = lakeMask(x, z);
+  const baseH = rawMountainHeight(x, z);
+
+  // Carve smooth alpine basin for the frozen glacial lake
+  const terrainWithLake = baseH * (1 - lake) + LAKE_Y * lake;
+
+  // Flatten & grade road corridor smoothly into surrounding snowbanks
+  const roadBlend = 1 - smoothstep(ROAD_HALF_WIDTH + 1.0, SHOULDER_HALF_WIDTH + 10.0, road.dist);
+  const height = terrainWithLake * (1 - roadBlend) + road.sample.y * roadBlend;
+
+  // Determine driving surface for physics + visuals
+  let surface = 'powder';
+  if (lake > 0.72 && road.dist > ROAD_HALF_WIDTH + 1.2) {
+    surface = 'ice';
+  } else if (road.dist <= ROAD_HALF_WIDTH - 2.0) {
+    surface = 'tarmac';
+  } else if (road.dist <= ROAD_HALF_WIDTH + 1.6) {
+    surface = 'snow';
+  } else if (lake > 0.35) {
+    surface = 'ice';
+  }
+
+  return {
+    height,
+    surface,
+    roadDist: road.dist,
+    roadIndex: road.index,
+    roadSample: road.sample,
+    lake,
+  };
+}
+
+export function sampleNormal(x, z) {
+  const eps = 1.2;
+  const hL = sampleWorld(x - eps, z).height;
+  const hR = sampleWorld(x + eps, z).height;
+  const hD = sampleWorld(x, z - eps).height;
+  const hU = sampleWorld(x, z + eps).height;
+  const nx = hL - hR;
+  const ny = 2 * eps;
+  const nz = hD - hU;
+  const len = Math.hypot(nx, ny, nz) || 1;
+  return { x: nx / len, y: ny / len, z: nz / len };
+}
+
+export function getSpawnTransform() {
+  const s = ROAD_SAMPLES[0];
+  return {
+    x: s.x,
+    y: s.y,
+    z: s.z,
+    heading: Math.atan2(s.tx, s.tz),
+  };
+}

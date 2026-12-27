@@ -17,7 +17,7 @@ jobs:
           python-version: "3.12"
 
       - name: Check Python syntax in scripts/
-        run: python -m py_compile scripts/blender_utils.py scripts/build_scene.py
+        run: python -m py_compile scripts/*.py
 
       - name: Validate config.json and Colab notebook JSON
         run: |
@@ -33,3 +33,15 @@ jobs:
           assert len(nb["cells"]) >= 5, "Notebook should contain pipeline cells"
           print("All config and notebook checks passed.")
           PY
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Syntax-check and smoke-test Canada Snow game
+        run: |
+          node --check game/src/terrain.js
+          node --check game/src/physics.js
+          node --check game/src/audio.js
+          node --check game/src/main.js
+          node --test game/tests/smoke.mjs
