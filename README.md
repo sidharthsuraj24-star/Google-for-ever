@@ -24,8 +24,16 @@ Google Drive (MyDrive/Google-for-ever/)
   • outputs/ → Preview PNGs, hero renders, MP4 videos, .blend, .glb
 ```
 
-## Quickstart (Zero Local Install)
+## Quickstart
 
+### Option A — Antigravity HQ (Autonomous Cloud Renders, Zero Clicks)
+Just ask in your Antigravity chat! Antigravity edits `scripts/`, pushes to GitHub, triggers [`.github/workflows/render_blender.yml`](.github/workflows/render_blender.yml) (`ubuntu-latest`, 4 vCPU / 16 GB RAM, cached Blender 5.2 LTS), downloads the rendered PNGs / `.glb` / `.blend`, inspects them, and syncs outputs to Drive.
+
+```bash
+gh workflow run render_blender.yml -f mode=preview -f samples=16 -f res_x=640 -f res_y=360
+```
+
+### Option B — Google Colab GPU (Heavy High-Sample Stills & MP4 Animations)
 1. Click the **Open in Colab** badge above.
 2. In Colab, select **Runtime → Change runtime type → T4 GPU** (or L4 / A100 if available) and click **Save**.
 3. Run the notebook cells top to bottom:
