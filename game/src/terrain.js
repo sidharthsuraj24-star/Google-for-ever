@@ -165,3 +165,83 @@ export function getSpawnTransform() {
     heading: Math.atan2(s.tx, s.tz),
   };
 }
+
+// Timber Rally Lodge footprint positioned cleanly beside the start corridor (never blocking road)
+export const LODGE_POS = (() => {
+  const s = ROAD_SAMPLES[8];
+  const rx = s.tz;
+  const rz = -s.tx;
+  const px = s.x + rx * (ROAD_HALF_WIDTH + 17.5);
+  const pz = s.z + rz * (ROAD_HALF_WIDTH + 17.5);
+  return { x: px, z: pz, y: s.y, heading: Math.atan2(s.tx, s.tz) - Math.PI * 0.5, radius: 7.4 };
+})();
+
+let _cachedObstacles = null;
+export function getWorldObstacles() {
+  if (_cachedObstacles) return _cachedObstacles;
+  let seed = 20261227;
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  const pines = [];
+  const boulders = [];
+  const colliders = [];
+
+  // Rally lodge solid cabin collider
+  colliders.push({ x: LODGE_POS.x, z: LODGE_POS.z, r: LODGE_POS.radius, type: 'lodge' });
+
+  // Checkpoint arch timber pillars (left & right posts — center stays wide open!)
+  CHECKPOINTS.forEach((cp) => {
+    const rx = cp.tz;
+    const rz = -cp.tx;
+    const halfW = ROAD_HALF_WIDTH + 1.4;
+    for (const side of [-1, 1]) {
+      colliders.push({
+        x: cp.x + rx * side * halfW,
+        z: cp.z + rz * side * halfW,
+        r: 0.65,
+        type: 'pillar',
+      });
+    }
+  });
+
+  // Deterministic trees & boulders shared identically by renderer + physics + Blender map exporter
+  let placed = 0;
+  for (let attempt = 0; attempt < 2200 && placed < 260; attempt++) {
+    const a = rand() * Math.PI * 2;
+    const r = 24 + Math.pow(rand(), 0.72) * (WORLD_RADIUS - 58);
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const w = sampleWorld(x, z);
+    if (w.roadDist < ROAD_HALF_WIDTH + 7.8 || w.lake > 0.25) continue;
+    if (Math.hypot(x - LODGE_POS.x, z - LODGE_POS.z) < LODGE_POS.radius + 7.0) continue;
+
+    // Prevent overlapping existing pines/boulders (minimum clean spacing)
+    let tooClose = false;
+    for (let k = 0; k < colliders.length; k++) {
+      const c = colliders[k];
+      if (Math.hypot(x - c.x, z - c.z) < c.r + 4.4) { tooClose = true; break; }
+    }
+    if (tooClose) continue;
+
+    if (rand() < 0.17) {
+      const sc = 0.85 + rand() * 1.45;
+      const rot = rand() * Math.PI * 2;
+      boulders.push({ x, y: w.height - 0.48 * sc, z, sc, rot });
+      colliders.push({ x, z, r: 1.55 * sc, type: 'boulder' });
+    } else {
+      const sc = 0.92 + rand() * 1.05;
+      const rot = rand() * Math.PI * 2;
+      pines.push({ x, y: w.height - 0.28, z, sc, rot });
+      // Solid trunk + dense inner bough collision radius so car never clips inside the tree
+      colliders.push({ x, z, r: Math.max(0.85, 0.78 * sc), type: 'pine' });
+    }
+    placed++;
+  }
+
+  _cachedObstacles = { pines, boulders, colliders };
+  return _cachedObstacles;
+}
+

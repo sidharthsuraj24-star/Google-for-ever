@@ -1,6 +1,6 @@
 // Clean-room AWD rally & ice-drift physics with surface-aware grip, suspension feel, and drift scoring.
 
-import { sampleNormal, sampleWorld, WORLD_RADIUS, CHECKPOINTS } from './terrain.js';
+import { sampleNormal, sampleWorld, WORLD_RADIUS, CHECKPOINTS, getWorldObstacles } from './terrain.js';
 import { createJumpState, stepJumpPhysics } from './jump.js';
 import { createDashState, stepDashState } from './dash.js';
 
@@ -57,6 +57,8 @@ export function createCarState(spawn) {
     dashState: createDashState('snap_whip_36'),
     grounded: true,
     dashActive: false,
+    lastImpact: 0,
+    lastImpactType: '',
   };
 }
 
@@ -182,6 +184,44 @@ export function stepCarPhysics(car, input, dt, tuneKey = 'rally') {
       car.vz -= 1.38 * vn * nz;
       car.vx *= 0.75;
       car.vz *= 0.75;
+    }
+  }
+
+  // Solid collision against spruce trunks, boulders, checkpoint pillars & timber rally lodge
+  const CAR_RADIUS = 1.25;
+  car.lastImpact = Math.max(0, car.lastImpact - dt * 2.5);
+  const { colliders } = getWorldObstacles();
+  for (let i = 0; i < colliders.length; i++) {
+    const c = colliders[i];
+    const dx = car.x - c.x;
+    const dz = car.z - c.z;
+    const minDist = CAR_RADIUS + c.r;
+    const dist2 = dx * dx + dz * dz;
+    if (dist2 < minDist * minDist) {
+      const dist = Math.sqrt(dist2) || 0.001;
+      const nx = dx / dist;
+      const nz = dz / dist;
+      // Push car strictly outside the obstacle (never clip inside a tree!)
+      car.x = c.x + nx * minDist;
+      car.z = c.z + nz * minDist;
+      const vn = car.vx * nx + car.vz * nz;
+      if (vn < 0) {
+        const hitSpeed = -vn;
+        const restitution = c.type === 'boulder' || c.type === 'lodge' ? 0.36 : 0.28;
+        car.vx -= (1 + restitution) * vn * nx;
+        car.vz -= (1 + restitution) * vn * nz;
+        // Tangential scrape friction
+        car.vx *= 0.72;
+        car.vz *= 0.72;
+        if (hitSpeed > 2.5) {
+          car.lastImpact = Math.min(1.0, hitSpeed / 20);
+          car.lastImpactType = c.type;
+          car.pitchVel += Math.min(4.2, hitSpeed * 0.18);
+          car.heaveVel += Math.min(2.5, hitSpeed * 0.12);
+          car.driftLive *= 0.25;
+          car.driftTimer = 0;
+        }
+      }
     }
   }
 

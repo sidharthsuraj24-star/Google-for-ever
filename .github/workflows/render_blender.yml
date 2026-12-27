@@ -10,6 +10,7 @@ on:
         type: choice
         options:
           - scripts/build_canada_snow_car_hq.py
+          - scripts/build_canada_snow_map_hq.py
           - scripts/build_canada_snow_props_hq.py
           - scripts/build_canada_snow_car.py
           - scripts/build_canada_snow_props.py
