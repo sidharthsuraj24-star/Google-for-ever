@@ -1,26 +1,29 @@
 # Google for ever
 
-Cloud-only 3D pipeline built with **Antigravity**, **GitHub**, **Google Colab**, and **Google Drive** — designed for low-RAM devices (zero local Blender installation required).
+Cloud-built **open-world street racing, off-road & drift simulator** — featuring multi-biome maps (**Amazon Rainforest**, **Canada Snow**, **Japan Spring**) — built with **Antigravity HQ**, **GitHub**, **Kaggle `2× T4` GPU** (Blender 5.2 LTS headless), and **Google Drive**. Zero local Blender installation required (~0.3 GB free RAM friendly).
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/sidharthsuraj24-star/Google-for-ever/blob/main/notebooks/blender_cloud_render.ipynb)
 
 ## Architecture
 
 ```
-Antigravity (edits bpy scripts & Colab notebook)
+Antigravity HQ (edits bpy scripts, game code & configs)
       │
       ▼
 GitHub (sidharthsuraj24-star/Google-for-ever)
-      │  one-click "Open in Colab" / git pull
-      ▼
-Google Colab (GPU runtime: T4 / L4 / A100)
-  • Unpacks headless Blender Linux x64 (cached in Drive)
-  • Runs Cycles GPU (OPTIX / CUDA) with zero display server
-  • Renders previews, stills, turntables (MP4), .blend & .glb
+      │  synced to runners
+      ├──► Kaggle Notebooks (asurajsathyan — 2× NVIDIA T4, 30 hrs/week free)
+      │      • scripts/kaggle_hq.py calls Kaggle's official MCP endpoint
+      │      • Cycles OPTIX/CUDA baking, car animations, MP4s, .glb & .blend
+      │
+      ├──► GitHub Actions (.github/workflows/render_blender.yml)
+      │      • Unlimited free CPU runner (4 vCPU / 16 GB RAM) for CI & quick previews
+      │
+      └──► Google Colab (backup GPU notebook synced from GitHub)
       │
       ▼
 Google Drive (MyDrive/Google-for-ever/)
-  • cache/   → Blender .tar.xz cached once for fast startup
+  • cache/   → Blender .tar.xz cached once for Colab
   • outputs/ → Preview PNGs, hero renders, MP4 videos, .blend, .glb
 ```
 
