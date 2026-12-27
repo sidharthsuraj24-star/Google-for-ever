@@ -78,51 +78,54 @@ def build_showcase_scene() -> None:
     _smooth(pedestal_top)
     pedestal_top.data.materials.append(mat_pedestal)
 
-    # Four subtle glowing accent rings / core palette inspired by classic 4-color harmony
+    # Sculpture center lifted clear above pedestal top (z=0.30) so max ring radius (1.28) floats cleanly
+    center_z = 1.78
+
+    # Four vivid accent orbs inspired by classic 4-color harmony
     palette = [
-        ("Blue", (0.26, 0.52, 0.96, 1.0)),
-        ("Red", (0.92, 0.26, 0.21, 1.0)),
-        ("Yellow", (0.98, 0.74, 0.02, 1.0)),
-        ("Green", (0.20, 0.66, 0.33, 1.0)),
+        ("Blue", (0.12, 0.42, 0.96, 1.0)),
+        ("Red", (0.92, 0.16, 0.14, 1.0)),
+        ("Yellow", (0.98, 0.68, 0.02, 1.0)),
+        ("Green", (0.10, 0.62, 0.25, 1.0)),
     ]
 
-    # Central frosted glass / chrome core sphere
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=0.68, location=(0.0, 0.0, 1.25))
+    # Central glass core sphere
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=0.62, location=(0.0, 0.0, center_z))
     core = bpy.context.active_object
     core.name = "HeroCore"
     _smooth(core)
     core.data.materials.append(
         make_principled_material(
             "Mat_HeroCore",
-            base_color=(0.82, 0.90, 1.0, 1.0),
-            metallic=0.15,
-            roughness=0.06,
-            transmission=0.88,
-            ior=1.52,
+            base_color=(0.86, 0.92, 1.0, 1.0),
+            metallic=0.10,
+            roughness=0.05,
+            transmission=0.92,
+            ior=1.48,
             coat=1.0,
-            coat_roughness=0.03,
+            coat_roughness=0.02,
         )
     )
 
-    # Inner glowing seed
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=0.28, location=(0.0, 0.0, 1.25))
+    # Inner glowing seed (balanced so AgX retains rich electric blue instead of clipping to flat white)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=0.25, location=(0.0, 0.0, center_z))
     seed = bpy.context.active_object
     seed.name = "InnerSeed"
     _smooth(seed)
     seed.data.materials.append(
         make_principled_material(
             "Mat_InnerSeed",
-            base_color=(0.65, 0.85, 1.0, 1.0),
-            roughness=0.2,
-            emission_color=(0.35, 0.65, 1.0, 1.0),
-            emission_strength=10.0,
+            base_color=(0.15, 0.48, 1.0, 1.0),
+            roughness=0.22,
+            emission_color=(0.14, 0.50, 1.0, 1.0),
+            emission_strength=3.6,
         )
     )
 
     # Intersecting metallic orbital rings
     ring_configs = [
-        ("OrbitRing_A", 1.10, 0.042, (math.radians(66), 0.0, math.radians(18)), (0.90, 0.92, 0.96, 1.0)),
-        ("OrbitRing_B", 1.28, 0.032, (math.radians(-58), math.radians(32), math.radians(-24)), (0.78, 0.84, 0.95, 1.0)),
+        ("OrbitRing_A", 1.06, 0.040, (math.radians(66), 0.0, math.radians(18)), (0.92, 0.94, 0.98, 1.0)),
+        ("OrbitRing_B", 1.24, 0.030, (math.radians(-58), math.radians(32), math.radians(-24)), (0.80, 0.86, 0.96, 1.0)),
     ]
     for name, major_r, minor_r, rot, color in ring_configs:
         bpy.ops.mesh.primitive_torus_add(
@@ -130,7 +133,7 @@ def build_showcase_scene() -> None:
             minor_segments=24,
             major_radius=major_r,
             minor_radius=minor_r,
-            location=(0.0, 0.0, 1.25),
+            location=(0.0, 0.0, center_z),
             rotation=rot,
         )
         ring = bpy.context.active_object
@@ -145,14 +148,15 @@ def build_showcase_scene() -> None:
             )
         )
 
-    # Four glossy accent orbiting nodes
-    orbit_r = 1.15
-    for idx, (label, color) in enumerate(palette):
-        theta = idx * (math.pi / 2.0) + math.radians(28)
-        x = orbit_r * math.cos(theta)
-        y = orbit_r * math.sin(theta)
-        z = 1.25 + 0.34 * math.sin(theta * 2.0)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=0.16, location=(x, y, z))
+    # Four glossy accent orbiting nodes arranged so all four read clearly from the front camera
+    orb_positions = [
+        (-1.12, -0.58, center_z + 0.44),   # Blue (upper left-front)
+        (1.06, -0.62, center_z + 0.36),    # Red (upper right-front)
+        (-0.98, -0.45, center_z - 0.52),   # Yellow (lower left-front)
+        (1.00, -0.48, center_z - 0.48),    # Green (lower right-front)
+    ]
+    for (label, color), pos in zip(palette, orb_positions):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=0.17, location=pos)
         orb = bpy.context.active_object
         orb.name = f"OrbitNode_{label}"
         _smooth(orb)
@@ -160,12 +164,12 @@ def build_showcase_scene() -> None:
             make_principled_material(
                 f"Mat_Node_{label}",
                 base_color=color,
-                metallic=0.18,
-                roughness=0.16,
-                coat=0.85,
-                coat_roughness=0.05,
+                metallic=0.22,
+                roughness=0.12,
+                coat=1.0,
+                coat_roughness=0.04,
                 emission_color=color,
-                emission_strength=1.4,
+                emission_strength=0.18,
             )
         )
 
@@ -174,7 +178,7 @@ def build_showcase_scene() -> None:
         major_segments=96,
         minor_segments=16,
         major_radius=1.05,
-        minor_radius=0.014,
+        minor_radius=0.015,
         location=(0.0, 0.0, 0.305),
     )
     halo = bpy.context.active_object
@@ -183,9 +187,9 @@ def build_showcase_scene() -> None:
     halo.data.materials.append(
         make_principled_material(
             "Mat_PedestalHalo",
-            base_color=(0.35, 0.72, 1.0, 1.0),
-            emission_color=(0.35, 0.72, 1.0, 1.0),
-            emission_strength=5.0,
+            base_color=(0.25, 0.62, 1.0, 1.0),
+            emission_color=(0.25, 0.62, 1.0, 1.0),
+            emission_strength=3.0,
         )
     )
 
@@ -209,10 +213,11 @@ def main() -> None:
     args = parse_script_args(build_parser())
     os.makedirs(args.output_dir, exist_ok=True)
 
+    target = (0.0, 0.0, 1.48)
     scene = reset_scene()
     setup_studio_world(scene)
     build_showcase_scene()
-    create_studio_lighting(target=(0.0, 0.0, 1.18))
+    create_studio_lighting(target=target)
 
     if args.device.upper() == "AUTO":
         device_pref = ("OPTIX", "CUDA", "CPU")
@@ -228,7 +233,7 @@ def main() -> None:
         fps=args.fps,
     )
 
-    hero_cam = create_camera("HeroCamera", location=(0.0, -5.8, 2.35), target=(0.0, 0.0, 1.18), lens=48.0)
+    hero_cam = create_camera("HeroCamera", location=(0.0, -7.8, 2.75), target=target, lens=42.0)
     scene.camera = hero_cam
 
     if args.save_blend:
@@ -241,12 +246,12 @@ def main() -> None:
 
     if args.mode == "preview":
         preview_views = [
-            ("preview_front.png", (0.0, -5.8, 2.35), 48.0),
-            ("preview_angle.png", (4.5, -4.1, 3.0), 46.0),
-            ("preview_top.png", (0.0, -1.6, 6.2), 38.0),
+            ("preview_front.png", (0.0, -7.8, 2.75), 42.0),
+            ("preview_angle.png", (5.8, -5.6, 3.35), 42.0),
+            ("preview_top.png", (0.0, -2.0, 7.6), 36.0),
         ]
         for filename, location, lens in preview_views:
-            cam = create_camera(f"Cam_{filename}", location=location, target=(0.0, 0.0, 1.18), lens=lens)
+            cam = create_camera(f"Cam_{filename}", location=location, target=target, lens=lens)
             scene.camera = cam
             scene.render.filepath = os.path.join(args.output_dir, filename)
             bpy.ops.render.render(write_still=True)
@@ -261,7 +266,7 @@ def main() -> None:
     elif args.mode == "turntable":
         frames_dir = os.path.join(args.output_dir, "frames")
         os.makedirs(frames_dir, exist_ok=True)
-        animate_turntable_camera(scene, hero_cam, target=(0.0, 0.0, 1.18), radius=5.8, height=2.45, frames=args.frames)
+        animate_turntable_camera(scene, hero_cam, target=target, radius=7.8, height=2.75, frames=args.frames)
         scene.render.filepath = os.path.join(frames_dir, "frame_")
         bpy.ops.render.render(animation=True)
         print(f"[build_scene] Rendered {args.frames} turntable frames to {frames_dir}")
