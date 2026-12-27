@@ -16,16 +16,6 @@
 *.tar.gz
 *.zip
 
-# Keep compact game-ready exported .glb models & baked runtime textures under game/
-!game/assets/*.glb
-!game/assets/*.png
-!game/assets/*.webp
-!game/textures/**
-!game/textures/**/*.hdr
-!game/textures/**/*.png
-!game/textures/**/*.webp
-!game/textures/**/*.jpg
-
 # Render outputs
 outputs/
 renders/
@@ -36,6 +26,16 @@ previews/
 *.mp4
 *.webm
 *.mov
+
+# Keep compact game-ready exported .glb models & baked runtime textures under game/
+!game/assets/*.glb
+!game/assets/*.png
+!game/assets/*.webp
+!game/textures/**
+!game/textures/**/*.hdr
+!game/textures/**/*.png
+!game/textures/**/*.webp
+!game/textures/**/*.jpg
 
 # Keep documentation preview assets if explicitly added under docs/assets/
 !docs/assets/*.png
