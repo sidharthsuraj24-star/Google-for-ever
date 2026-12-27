@@ -192,12 +192,10 @@ def _build_body_shell(mats: dict[str, bpy.types.Material], root: bpy.types.Objec
                 face.material_index = 1  # flush side cockpit glass
             elif j == 5 and i in (5, 6, 9, 10, 11, 12):
                 face.material_index = 2  # racing stripe
-            elif i in (1, 12) and j in (1, 9):
-                face.material_index = 3  # dark bumper vents
             else:
                 face.material_index = 0
 
-    bm.faces.new(rings[0][::-1]).material_index = 3
+    bm.faces.new(rings[0][::-1]).material_index = 0
     bm.faces.new(rings[-1]).material_index = 0
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 
@@ -449,6 +447,11 @@ def _bake_contact_shadow(scene: bpy.types.Scene, output_path: str) -> None:
     cam_obj.location = (0.0, 0.0, 5.5)
     cam_obj.rotation_euler = (0.0, 0.0, 0.0)
 
+    car_objs = [o for o in bpy.data.objects if o.type == "MESH" and o is not catcher]
+    old_vis = {o: o.visible_camera for o in car_objs}
+    for o in car_objs:
+        o.visible_camera = False
+
     scene.camera = cam_obj
     scene.render.resolution_x = 512
     scene.render.resolution_y = 512
@@ -458,6 +461,8 @@ def _bake_contact_shadow(scene: bpy.types.Scene, output_path: str) -> None:
     bpy.ops.render.render(write_still=True)
 
     # Restore settings and clean up temporary shadow catcher
+    for o, v in old_vis.items():
+        o.visible_camera = v
     scene.camera = old_cam
     scene.render.resolution_x = old_rx
     scene.render.resolution_y = old_ry

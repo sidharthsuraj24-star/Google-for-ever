@@ -134,11 +134,11 @@ def build_alpine_pine() -> bpy.types.Object:
     bm_t = bmesh.new()
     uv_l = bm_t.loops.layers.uv.new("UVMap")
     segs, rings = 10, 6
-    trunk_h = 8.4
+    trunk_h = 7.6
     ring_v = []
     for r_i in range(rings + 1):
         t = r_i / rings
-        rad = 0.34 * (1.0 - 0.80 * t)
+        rad = 0.28 * (1.0 - 0.88 * t)
         z = t * trunk_h
         row = []
         for s_i in range(segs):
@@ -158,20 +158,24 @@ def build_alpine_pine() -> bpy.types.Object:
             f.loops[3][uv_l].uv = (u0, tb * 3.0)
     _link("Pine_Trunk", bm_t, mat_bark, root, smooth=True)
 
-    # 8 radial whorls of snow-weighted drooping spruce bough cards (real conifer silhouette!)
+    # 12 dense overlapping drooping whorls so there are zero bare trunk gaps
     rng = random.Random(2026)
     whorls = [
-        (1.9, 6, 2.55, 2.1, -0.18),
-        (2.8, 6, 2.35, 1.9, -0.14),
-        (3.7, 6, 2.05, 1.75, -0.10),
-        (4.6, 5, 1.78, 1.55, -0.05),
-        (5.4, 5, 1.50, 1.35, 0.02),
-        (6.2, 5, 1.22, 1.15, 0.10),
-        (6.95, 4, 0.92, 0.95, 0.22),
-        (7.6, 4, 0.65, 0.72, 0.36),
+        (1.65, 7, 2.75, 2.55, -0.62),
+        (2.25, 7, 2.60, 2.45, -0.58),
+        (2.85, 7, 2.42, 2.30, -0.54),
+        (3.45, 7, 2.22, 2.15, -0.50),
+        (4.02, 6, 2.02, 2.00, -0.46),
+        (4.56, 6, 1.82, 1.85, -0.42),
+        (5.08, 6, 1.62, 1.68, -0.38),
+        (5.58, 6, 1.42, 1.50, -0.34),
+        (6.05, 5, 1.22, 1.32, -0.28),
+        (6.48, 5, 1.02, 1.15, -0.20),
+        (6.88, 5, 0.82, 0.96, -0.10),
+        (7.24, 4, 0.62, 0.78, 0.08),
     ]
     for w_idx, (z, count, blen, bwid, pitch) in enumerate(whorls):
-        twist = w_idx * 0.55
+        twist = w_idx * 0.48
         for i in range(count):
             yaw = twist + (i / count) * math.tau + rng.uniform(-0.14, 0.14)
             _make_bough_card(
@@ -180,13 +184,13 @@ def build_alpine_pine() -> bpy.types.Object:
                 blen * rng.uniform(0.92, 1.08),
                 mat_bough,
                 root,
-                (0.0, 0.0, z + rng.uniform(-0.12, 0.12)),
-                (pitch + rng.uniform(-0.08, 0.08), rng.uniform(-0.16, 0.16), yaw),
+                (0.0, 0.0, z + rng.uniform(-0.08, 0.08)),
+                (pitch + rng.uniform(-0.08, 0.08), rng.uniform(-0.12, 0.12), yaw),
             )
 
-    # Upright crown spire cross-cards
-    for i in range(2):
-        _make_bough_card(f"Pine_Tip_{i}", 0.72, 1.25, mat_bough, root, (0, 0, 7.65), (math.radians(82), 0, i * math.pi * 0.5))
+    # Dense upright crown spire cross-cards
+    for i in range(3):
+        _make_bough_card(f"Pine_Tip_{i}", 0.78, 1.35, mat_bough, root, (0, 0, 7.15), (math.radians(80), 0, i * math.pi / 3.0))
     return root
 
 
