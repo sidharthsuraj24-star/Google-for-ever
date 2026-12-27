@@ -1,0 +1,19 @@
+{
+  "repo_url": "https://github.com/sidharthsuraj24-star/Google-for-ever.git",
+  "branch": "main",
+  "script": "scripts/build_scene.py",
+  "blender_series": "5.2",
+  "blender_fallback_url": "https://download.blender.org/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz",
+  "blender_secondary_fallback_url": "https://download.blender.org/release/Blender4.5/blender-4.5.14-linux-x64.tar.xz",
+  "mode": "still",
+  "samples": 128,
+  "res_x": 1920,
+  "res_y": 1080,
+  "frames": 48,
+  "fps": 24,
+  "device": "AUTO",
+  "export_glb": true,
+  "save_blend": true,
+  "max_runtime_seconds": 3600,
+  "extra_args": []
+}
