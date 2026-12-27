@@ -59,21 +59,31 @@ def build_alpine_pine(location: tuple[float, float, float]) -> bpy.types.Object:
 
     tiers = [
         (1.6, 2.25, 2.9),
-        (3.1, 1.82, 2.6),
-        (4.5, 1.38, 2.3),
-        (5.8, 0.94, 2.0),
+        (3.15, 1.82, 2.6),
+        (4.55, 1.38, 2.3),
+        (5.85, 0.94, 2.0),
     ]
     for idx, (z, r, h) in enumerate(tiers):
-        # Tapered dark green spruce cone (narrow top tip instead of flat lampshade)
+        # Tapered dark green spruce cone
         bm_n = bmesh.new()
         bmesh.ops.create_cone(bm_n, cap_ends=True, segments=10, radius1=r, radius2=0.05, depth=h, matrix=Matrix.Translation((0, 0, z + h * 0.5)))
         _link(f"Pine_Tier_{idx}", bm_n, mat_needles, root)
 
-        # Snow blanket hugs the upper 45% of the exact same cone slope (slightly larger radius by 0.03 to avoid z-fighting)
-        snow_h = h * 0.46
-        snow_r = r * (snow_h / h) + 0.04
+        # Snow frost layer hugging the visible outer slope on every tier (upper tip cap on top tier)
+        if idx == len(tiers) - 1:
+            snow_h = h * 0.48
+            snow_r = r * (snow_h / h) + 0.045
+            snow_z = z + h - snow_h * 0.5 + 0.02
+            snow_r2 = 0.055
+        else:
+            snow_h = 0.62
+            bot_frac = 0.36
+            top_frac = bot_frac + snow_h / h
+            snow_r = r * (1.0 - bot_frac) + 0.06
+            snow_r2 = r * (1.0 - top_frac) + 0.05
+            snow_z = z + h * bot_frac + snow_h * 0.5
         bm_s = bmesh.new()
-        bmesh.ops.create_cone(bm_s, cap_ends=True, segments=10, radius1=snow_r, radius2=0.05, depth=snow_h, matrix=Matrix.Translation((0, 0, z + h - snow_h * 0.5 + 0.02)))
+        bmesh.ops.create_cone(bm_s, cap_ends=True, segments=10, radius1=snow_r, radius2=snow_r2, depth=snow_h, matrix=Matrix.Translation((0, 0, snow_z)))
         _link(f"Pine_Snow_{idx}", bm_s, mat_snow, root)
 
     return root
@@ -189,7 +199,7 @@ def main() -> None:
     create_area_light("Fill", (-6.0, 4.0, 4.5), (0.0, 0.0, 2.8), energy=260.0, color=(0.72, 0.85, 1.0), size=5.0)
     configure_cycles(scene, samples=args.samples, res_x=args.res_x, res_y=args.res_y, device_preference=("OPTIX", "CUDA", "CPU"), fps=args.fps)
 
-    cam = create_camera("PropCam", (1.2, 14.2, 4.6), (0.1, 0.0, 3.2), lens=35.0)
+    cam = create_camera("PropCam", (1.2, 17.5, 5.2), (0.1, 0.0, 3.8), lens=32.0)
     scene.camera = cam
     scene.render.filepath = os.path.join(args.output_dir, "preview_props.png")
     bpy.ops.render.render(write_still=True)

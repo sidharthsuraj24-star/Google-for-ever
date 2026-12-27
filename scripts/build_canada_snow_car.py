@@ -256,47 +256,62 @@ def _add_cylinder(name: str, radius: float, depth: float, segments: int, locatio
 
 
 def _build_body_details(mats: dict[str, bpy.types.Material], root: bpy.types.Object) -> None:
-    # Compact tucked front aero splitter & recessed intake grille
-    _add_box("FrontSplitter", (1.64, 0.24, 0.048), (0.0, 2.04, 0.22), mats["carbon"], root, bevel_width=0.012)
-    _add_box("FrontGrille", (0.98, 0.08, 0.16), (0.0, 2.11, 0.38), mats["carbon"], root, bevel_width=0.012)
+    # Compact tucked front aero splitter & recessed intake grille bonded to Subsurf nose
+    _add_box("FrontSplitter", (1.56, 0.24, 0.055), (0.0, 1.94, 0.26), mats["carbon"], root, bevel_width=0.012)
+    _add_box("FrontGrille", (0.94, 0.14, 0.16), (0.0, 2.02, 0.41), mats["carbon"], root, bevel_width=0.014)
 
-    # Flush hood vents tilted to match hood slope (~-13 deg)
+    # Flush hood vents slightly proud of the curved hood surface (~-11 deg slope)
     for sx in (-1, 1):
-        _add_box(f"HoodVent_{'R' if sx > 0 else 'L'}", (0.26, 0.28, 0.024), (sx * 0.36, 1.56, 0.84), mats["carbon"], root, rotation=(math.radians(-14), 0.0, 0.0), bevel_width=0.005)
+        _add_box(f"HoodVent_{'R' if sx > 0 else 'L'}", (0.24, 0.26, 0.036), (sx * 0.37, 1.48, 0.875), mats["carbon"], root, rotation=(math.radians(-11), 0.0, 0.0), bevel_width=0.008)
         # Side mirror
-        _add_box(f"MirrorStalk_{'R' if sx > 0 else 'L'}", (0.14, 0.055, 0.036), (sx * 0.90, 0.62, 0.94), mats["carbon"], root, bevel_width=0.008)
-        _add_box(f"MirrorCap_{'R' if sx > 0 else 'L'}", (0.14, 0.11, 0.075), (sx * 1.00, 0.60, 0.97), mats["paint"], root, bevel_width=0.018)
-        # Low-profile side skirt & red rally mudflaps
-        _add_box(f"SideSkirt_{'R' if sx > 0 else 'L'}", (0.09, 1.88, 0.085), (sx * 0.91, 0.02, 0.23), mats["carbon"], root, bevel_width=0.012)
-        _add_box(f"Mudflap_R_{'R' if sx > 0 else 'L'}", (0.27, 0.024, 0.22), (sx * 0.88, -1.78, 0.24), mats["paint"], root, bevel_width=0.005)
-        # Sleek arch lip trim above wheel tops
+        _add_box(f"MirrorStalk_{'R' if sx > 0 else 'L'}", (0.14, 0.055, 0.036), (sx * 0.88, 0.62, 0.94), mats["carbon"], root, bevel_width=0.008)
+        _add_box(f"MirrorCap_{'R' if sx > 0 else 'L'}", (0.14, 0.11, 0.075), (sx * 0.98, 0.60, 0.97), mats["paint"], root, bevel_width=0.018)
+        # Tucked side skirt & bonded rally mudflaps
+        _add_box(f"SideSkirt_{'R' if sx > 0 else 'L'}", (0.14, 1.88, 0.095), (sx * 0.85, 0.02, 0.27), mats["carbon"], root, bevel_width=0.014)
+        _add_box(f"Mudflap_R_{'R' if sx > 0 else 'L'}", (0.27, 0.028, 0.24), (sx * 0.86, -1.73, 0.26), mats["paint"], root, bevel_width=0.006)
+        # Curved wheel-arch fender flares hugging the upper arc of each tire
         for ay, tag in ((1.38, "F"), (-1.34, "R")):
-            _add_box(f"ArchTrim_{tag}_{'R' if sx > 0 else 'L'}", (0.08, 0.78, 0.07), (sx * 0.95, ay, 0.73), mats["carbon"], root, bevel_width=0.018)
+            arch_r = 0.435
+            for k in range(5):
+                ang = math.radians(36 + k * 27)  # 36°..144° across top of wheel
+                py = ay + math.cos(ang) * arch_r
+                pz = 0.37 + math.sin(ang) * arch_r
+                _add_box(
+                    f"Arch_{tag}_{'R' if sx > 0 else 'L'}_{k}",
+                    (0.11, 0.22, 0.055),
+                    (sx * 0.935, py, pz),
+                    mats["carbon"],
+                    root,
+                    rotation=(ang - math.pi / 2.0, 0.0, 0.0),
+                    bevel_width=0.012,
+                )
 
-    # Tucked rear diffuser + dual brushed exhaust tips
-    _add_box("RearDiffuser", (1.46, 0.18, 0.14), (0.0, -2.02, 0.28), mats["carbon"], root, bevel_width=0.015)
+    # Tucked rear diffuser + dual brushed exhaust tips bonded into rear fascia
+    _add_box("RearDiffuser", (1.38, 0.26, 0.15), (0.0, -1.90, 0.33), mats["carbon"], root, bevel_width=0.016)
     for sx in (-1, 1):
-        _add_cylinder(f"Exhaust_{'R' if sx > 0 else 'L'}", 0.052, 0.18, 20, (sx * 0.42, -2.11, 0.28), (math.radians(90), 0.0, 0.0), mats["metal"], root)
+        _add_cylinder(f"Exhaust_{'R' if sx > 0 else 'L'}", 0.052, 0.22, 20, (sx * 0.42, -2.01, 0.33), (math.radians(90), 0.0, 0.0), mats["metal"], root)
 
     # Rally GT Rear Wing Spoiler
     for sx in (-1, 1):
-        _add_box(f"SpoilerStrut_{'R' if sx > 0 else 'L'}", (0.048, 0.20, 0.34), (sx * 0.48, -1.86, 1.15), mats["carbon"], root, rotation=(math.radians(-14), 0.0, 0.0), bevel_width=0.008)
-        _add_box(f"SpoilerEndplate_{'R' if sx > 0 else 'L'}", (0.03, 0.34, 0.18), (sx * 0.83, -1.91, 1.31), mats["paint"], root, bevel_width=0.006)
-    _add_box("SpoilerBlade", (1.68, 0.28, 0.045), (0.0, -1.91, 1.31), mats["carbon"], root, rotation=(math.radians(8), 0.0, 0.0), bevel_width=0.01)
+        _add_box(f"SpoilerStrut_{'R' if sx > 0 else 'L'}", (0.052, 0.20, 0.34), (sx * 0.48, -1.80, 1.12), mats["carbon"], root, rotation=(math.radians(-14), 0.0, 0.0), bevel_width=0.008)
+        _add_box(f"SpoilerEndplate_{'R' if sx > 0 else 'L'}", (0.032, 0.32, 0.17), (sx * 0.81, -1.85, 1.28), mats["paint"], root, bevel_width=0.006)
+    _add_box("SpoilerBlade", (1.64, 0.26, 0.045), (0.0, -1.85, 1.28), mats["carbon"], root, rotation=(math.radians(8), 0.0, 0.0), bevel_width=0.01)
 
-    # Low-profile roof rack + LED lightbar sitting cleanly on cabin roof
+    # Planted low-profile roof rack + stanchions + LED lightbar seated onto curved cabin roof
     for sx in (-1, 1):
-        _add_box(f"RoofRail_{'R' if sx > 0 else 'L'}", (0.042, 0.88, 0.042), (sx * 0.44, 0.08, 1.44), mats["carbon"], root, bevel_width=0.008)
-    _add_box("RoofCross_F", (0.92, 0.055, 0.038), (0.0, 0.46, 1.455), mats["carbon"], root, bevel_width=0.008)
-    _add_box("RoofCross_R", (0.92, 0.055, 0.038), (0.0, -0.30, 1.455), mats["carbon"], root, bevel_width=0.008)
-    _add_box("LightbarHousing", (0.86, 0.09, 0.075), (0.0, 0.52, 1.49), mats["carbon"], root, bevel_width=0.01)
-    _add_box("Lightbar", (0.78, 0.03, 0.048), (0.0, 0.568, 1.49), mats["headlight"], root, bevel_width=0.006)
+        _add_box(f"RoofRail_{'R' if sx > 0 else 'L'}", (0.042, 0.72, 0.038), (sx * 0.42, -0.06, 1.405), mats["carbon"], root, bevel_width=0.008)
+        for ry in (0.24, -0.36):
+            _add_box(f"RoofFoot_{'R' if sx > 0 else 'L'}_{'F' if ry > 0 else 'R'}", (0.048, 0.08, 0.12), (sx * 0.42, ry, 1.35), mats["carbon"], root, bevel_width=0.008)
+    _add_box("RoofCross_F", (0.88, 0.055, 0.036), (0.0, 0.24, 1.42), mats["carbon"], root, bevel_width=0.008)
+    _add_box("RoofCross_R", (0.88, 0.055, 0.036), (0.0, -0.36, 1.42), mats["carbon"], root, bevel_width=0.008)
+    _add_box("LightbarHousing", (0.84, 0.085, 0.068), (0.0, 0.28, 1.455), mats["carbon"], root, bevel_width=0.01)
+    _add_box("Lightbar", (0.76, 0.028, 0.044), (0.0, 0.325, 1.455), mats["headlight"], root, bevel_width=0.005)
 
-    # Headlights, amber rally fog lamps, and full-width tail light bar (tucked flush)
+    # Headlights, amber rally fog lamps, and recessed full-width tail light bar
     for sx in (-1, 1):
-        _add_box(f"Headlight_{'R' if sx > 0 else 'L'}", (0.30, 0.08, 0.082), (sx * 0.56, 2.09, 0.57), mats["headlight"], root, rotation=(math.radians(-6), 0.0, sx * math.radians(-12)), bevel_width=0.012)
-        _add_cylinder(f"Foglight_{'R' if sx > 0 else 'L'}", 0.068, 0.06, 20, (sx * 0.22, 2.13, 0.40), (math.radians(90), 0.0, 0.0), mats["foglight"], root)
-    _add_box("TaillightBar", (1.46, 0.06, 0.078), (0.0, -2.05, 0.74), mats["taillight"], root, bevel_width=0.012)
+        _add_box(f"Headlight_{'R' if sx > 0 else 'L'}", (0.26, 0.10, 0.075), (sx * 0.49, 2.04, 0.58), mats["headlight"], root, rotation=(math.radians(-6), 0.0, sx * math.radians(-16)), bevel_width=0.012)
+        _add_cylinder(f"Foglight_{'R' if sx > 0 else 'L'}", 0.064, 0.07, 20, (sx * 0.22, 2.08, 0.42), (math.radians(90), 0.0, 0.0), mats["foglight"], root)
+    _add_box("TaillightBar", (1.28, 0.09, 0.072), (0.0, -1.97, 0.74), mats["taillight"], root, bevel_width=0.012)
 
 
 def _build_wheel(name: str, location: tuple[float, float, float], mats: dict[str, bpy.types.Material], root: bpy.types.Object, is_right: bool) -> bpy.types.Object:
@@ -319,8 +334,8 @@ def _build_wheel(name: str, location: tuple[float, float, float], mats: dict[str
     tire = _link_mesh(f"{name}_Tire", bm_tire, mats["rubber"], pivot)
     tire.rotation_euler = rot_y90
 
-    # Dark recessed inner barrel (leaves outer face open visually for spokes & caliper)
-    _add_cylinder(f"{name}_Drum", radius * 0.68, width * 0.76, 24, (-side * 0.025, 0.0, 0.0), rot_y90, mats["drum"], pivot)
+    # Dark inner barrel pushed deep inside so steel rotor & red caliper stand clearly in front
+    _add_cylinder(f"{name}_Drum", radius * 0.67, width * 0.42, 24, (-side * 0.068, 0.0, 0.0), rot_y90, mats["drum"], pivot)
 
     # Outer gold lip ring (torus so center stays hollowed out!)
     bm_lip = bmesh.new()
@@ -345,11 +360,11 @@ def _build_wheel(name: str, location: tuple[float, float, float], mats: dict[str
             bm_lip.faces.new((ring_verts[i][j], ring_verts[ni][j], ring_verts[ni][nj], ring_verts[i][nj]))
     _link_mesh(f"{name}_Lip", bm_lip, mats["rim"], pivot)
 
-    # Brake disc & bright red rally caliper visible behind spokes
-    _add_cylinder(f"{name}_Disc", radius * 0.48, 0.032, 24, (side * 0.068, 0.0, 0.0), rot_y90, mats["metal"], pivot)
-    _add_box(f"{name}_Caliper", (0.048, 0.12, 0.18), (side * 0.088, -0.14, 0.05), mats["caliper"], pivot, bevel_width=0.01)
+    # Brake disc & bright red rally caliper sitting cleanly in front of the dark inner barrel
+    _add_cylinder(f"{name}_Disc", radius * 0.50, 0.028, 24, (side * 0.022, 0.0, 0.0), rot_y90, mats["metal"], pivot)
+    _add_box(f"{name}_Caliper", (0.048, 0.125, 0.18), (side * 0.068, -0.135, 0.055), mats["caliper"], pivot, bevel_width=0.01)
 
-    # 6 crisp outward rally spokes proud of the dark drum & rotor
+    # 6 crisp outward rally spokes proud of the rotor & caliper
     for i in range(6):
         ang = i * (math.pi / 3.0)
         sy = math.cos(ang) * radius * 0.34
