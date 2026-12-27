@@ -1,11 +1,11 @@
 {
   "repo_url": "https://github.com/sidharthsuraj24-star/Google-for-ever.git",
   "branch": "main",
-  "script": "scripts/build_canada_snow_car.py",
+  "script": "scripts/build_canada_snow_car_hq.py",
   "blender_series": "5.2",
   "blender_fallback_url": "https://download.blender.org/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz",
   "blender_secondary_fallback_url": "https://download.blender.org/release/Blender4.5/blender-4.5.14-linux-x64.tar.xz",
-  "mode": "still",
+  "mode": "preview",
   "samples": 96,
   "res_x": 1280,
   "res_y": 720,

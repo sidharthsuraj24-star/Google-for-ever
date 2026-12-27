@@ -116,8 +116,14 @@ def cmd_push(args: argparse.Namespace) -> None:
 
 
 def cmd_status(args: argparse.Namespace) -> None:
-    res = mcp_call("get_notebook_session_status", {"userName": args.user, "kernelSlug": args.slug})
-    print(json.dumps(res, indent=2))
+    url = f"https://www.kaggle.com/api/v1/kernels/status?userName={args.user}&kernelSlug={args.slug}"
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {_get_token()}"})
+    try:
+        raw = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", errors="replace")
+        print(raw)
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="replace")
+        raise SystemExit(f"HTTP {exc.code} calling status: {err_body[:400]}")
 
 
 def cmd_outputs(args: argparse.Namespace) -> None:
