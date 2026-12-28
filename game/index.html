@@ -18,7 +18,7 @@
   </script>
 </head>
 <body>
-  <canvas id="game-canvas" aria-label="Northstar Canada Snow 3D Driving View"></canvas>
+  <canvas id="game-canvas" tabindex="0" aria-label="Northstar Canada Snow 3D Driving View"></canvas>
 
   <!-- Title / Start Overlay -->
   <section id="title-overlay" class="overlay" aria-label="Start Screen">
@@ -106,9 +106,10 @@
       </div>
     </div>
 
-    <!-- Bottom Left: Asset status / subtle prompt -->
+    <!-- Bottom Left: Asset status / keyboard focus prompt -->
     <div class="hud-bottom-left">
       <span id="asset-status" class="asset-status">Loading Northstar GT Rally…</span>
+      <span id="focus-hint" class="focus-hint hidden">Click view to steer with WASD / ↑↓←→</span>
     </div>
 
     <!-- Touch Controls (Mobile / Narrow screens) -->

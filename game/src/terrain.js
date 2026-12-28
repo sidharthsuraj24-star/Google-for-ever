@@ -83,20 +83,47 @@ export function lakeMask(x, z) {
   return 1 - smoothstep(0.84, 1.18, d);
 }
 
+export function sampleRoadCrownLift(roadDist) {
+  const hw = ROAD_HALF_WIDTH + 0.3;
+  if (roadDist <= 0) return 0.125;
+  if (roadDist <= hw) return 0.125 - (roadDist / hw) * 0.065;
+  if (roadDist <= hw + 0.4) return 0.06 * (1 - (roadDist - hw) / 0.4);
+  return 0.0;
+}
+
 function nearestRoad(x, z) {
   let bestD2 = Infinity;
   let bestIdx = 0;
-  for (let i = 0; i < ROAD_SAMPLES.length; i++) {
-    const p = ROAD_SAMPLES[i];
-    const dx = x - p.x;
-    const dz = z - p.z;
+  let bestSample = ROAD_SAMPLES[0];
+  const n = ROAD_SAMPLES.length;
+  for (let i = 0; i < n; i++) {
+    const a = ROAD_SAMPLES[i];
+    const b = ROAD_SAMPLES[(i + 1) % n];
+    const abx = b.x - a.x;
+    const abz = b.z - a.z;
+    const abLen2 = abx * abx + abz * abz || 1;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (z - a.z) * abz) / abLen2));
+    const px = a.x + abx * t;
+    const pz = a.z + abz * t;
+    const dx = x - px;
+    const dz = z - pz;
     const d2 = dx * dx + dz * dz;
     if (d2 < bestD2) {
       bestD2 = d2;
       bestIdx = i;
+      const tx = a.tx + (b.tx - a.tx) * t;
+      const tz = a.tz + (b.tz - a.tz) * t;
+      const tLen = Math.hypot(tx, tz) || 1;
+      bestSample = {
+        x: px,
+        z: pz,
+        y: a.y + (b.y - a.y) * t,
+        tx: tx / tLen,
+        tz: tz / tLen,
+      };
     }
   }
-  return { sample: ROAD_SAMPLES[bestIdx], dist: Math.sqrt(bestD2), index: bestIdx };
+  return { sample: bestSample, dist: Math.sqrt(bestD2), index: bestIdx };
 }
 
 function rawMountainHeight(x, z) {
@@ -121,13 +148,13 @@ export function sampleWorld(x, z) {
   const roadBlend = 1 - smoothstep(ROAD_HALF_WIDTH + 1.0, SHOULDER_HALF_WIDTH + 10.0, road.dist);
   const height = terrainWithLake * (1 - roadBlend) + road.sample.y * roadBlend;
 
-  // Determine driving surface for physics + visuals
+  // Determine driving surface for physics + visuals (tarmac covers the full asphalt ribbon to edge lines)
   let surface = 'powder';
   if (lake > 0.72 && road.dist > ROAD_HALF_WIDTH + 1.2) {
     surface = 'ice';
-  } else if (road.dist <= ROAD_HALF_WIDTH - 2.0) {
+  } else if (road.dist <= ROAD_HALF_WIDTH - 0.35) {
     surface = 'tarmac';
-  } else if (road.dist <= ROAD_HALF_WIDTH + 1.6) {
+  } else if (road.dist <= ROAD_HALF_WIDTH + 2.2) {
     surface = 'snow';
   } else if (lake > 0.35) {
     surface = 'ice';

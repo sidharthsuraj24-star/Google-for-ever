@@ -13,6 +13,7 @@ import {
   WORLD_RADIUS,
   getSpawnTransform,
   getWorldObstacles,
+  sampleRoadCrownLift,
   sampleWorld,
 } from './terrain.js';
 import { createCarState, HANDLING_TUNES, stepCarPhysics, SURFACE_PARAMS } from './physics.js';
@@ -1373,9 +1374,8 @@ function renderShotTray() {
   });
 }
 
-if (btnShot) btnShot.addEventListener('click', requestBugShot);
-if (btnShotsTray) btnShotsTray.addEventListener('click', () => shotDrawer && shotDrawer.classList.toggle('hidden'));
-if (btnShotClose) btnShotClose.addEventListener('click', () => shotDrawer && shotDrawer.classList.add('hidden'));
+if (btnShot) btnShot.addEventListener('click', (e) => { requestBugShot(); e.currentTarget.blur(); focusGameCanvas(); });
+if (btnShotsTray) btnShotsTray.addEventListener('click', (e) => { if (shotDrawer) shotDrawer.classList.toggle('hidden'); e.currentTarget.blur(); focusGameCanvas(); });
 
 // Weather updater
 function applyWeather(idx) {
@@ -1413,30 +1413,89 @@ function applyWeather(idx) {
 }
 applyWeather(0);
 
-// Input handling
+// Input handling (supports both e.code and e.key for PC/laptop & international keyboards)
 const keys = new Set();
 const touch = { left: false, right: false, gas: false, brake: false, drift: false, boost: false, jump: false };
 let jumpQueued = false;
+const focusHintEl = document.getElementById('focus-hint');
 
-window.addEventListener('keydown', (e) => {
-  const code = e.code;
-  const kLow = (e.key || '').toLowerCase();
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) e.preventDefault();
-  if ((code === 'KeyQ' || kLow === 'q') && !e.repeat) {
-    requestBugShot();
+function updateFocusHint() {
+  if (!focusHintEl) return;
+  const hasFocus = document.hasFocus();
+  focusHintEl.classList.toggle('hidden', !started || hasFocus);
+}
+
+function focusGameCanvas() {
+  try {
+    if (canvas && canvas.focus) canvas.focus({ preventScroll: true });
+  } catch {}
+  updateFocusHint();
+}
+
+function normalizeDrivingAction(e) {
+  const code = e.code || '';
+  const k = (e.key || '').toLowerCase();
+  if (code === 'KeyW' || k === 'w' || code === 'ArrowUp' || k === 'arrowup') return 'gas';
+  if (code === 'KeyS' || k === 's' || code === 'ArrowDown' || k === 'arrowdown') return 'brake';
+  if (code === 'KeyA' || k === 'a' || code === 'ArrowLeft' || k === 'arrowleft') return 'left';
+  if (code === 'KeyD' || k === 'd' || code === 'ArrowRight' || k === 'arrowright') return 'right';
+  if (code === 'Space' || k === ' ') return 'handbrake';
+  if (code === 'ShiftLeft' || code === 'ShiftRight' || k === 'shift') return 'boost';
+  if (code === 'KeyJ' || k === 'j') return 'jump';
+  if (code === 'KeyQ' || k === 'q') return 'shot';
+  if (code === 'KeyC' || k === 'c') return 'cam';
+  if (code === 'KeyT' || k === 't') return 'weather';
+  if (code === 'KeyH' || k === 'h') return 'tune';
+  if (code === 'KeyB' || k === 'b') return 'dash';
+  if (code === 'KeyR' || k === 'r') return 'reset';
+  if (code === 'KeyM' || k === 'm') return 'audio';
+  if (code === 'Enter' || k === 'enter') return 'start';
+  return '';
+}
+
+function onKeyDown(e) {
+  const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+  const action = normalizeDrivingAction(e);
+  if (!action) return;
+  if (['gas', 'brake', 'left', 'right', 'handbrake'].includes(action)) e.preventDefault();
+  if (action === 'shot') {
+    if (!e.repeat) requestBugShot();
     return;
   }
-  if (code === 'KeyJ' && !keys.has('KeyJ')) jumpQueued = true;
-  keys.add(code);
-  if (!started && (code === 'Enter' || code === 'Space')) startGame();
-  if (code === 'KeyC') cycleCamera();
-  if (code === 'KeyT') applyWeather(weatherIdx + 1);
-  if (code === 'KeyH') cycleTune();
-  if (code === 'KeyB') cycleDash();
-  if (code === 'KeyR') resetCar();
-  if (code === 'KeyM') toggleAudio();
+  if (action === 'jump' && !keys.has('jump')) jumpQueued = true;
+  keys.add(action);
+  updateFocusHint();
+  if (!started && (action === 'start' || action === 'handbrake')) {
+    startGame();
+    focusGameCanvas();
+    return;
+  }
+  if (e.repeat) return;
+  if (action === 'cam') cycleCamera();
+  if (action === 'weather') applyWeather(weatherIdx + 1);
+  if (action === 'tune') cycleTune();
+  if (action === 'dash') cycleDash();
+  if (action === 'reset') resetCar();
+  if (action === 'audio') toggleAudio();
+}
+
+function onKeyUp(e) {
+  const action = normalizeDrivingAction(e);
+  if (action) keys.delete(action);
+}
+
+window.addEventListener('keydown', onKeyDown, { passive: false });
+window.addEventListener('keyup', onKeyUp);
+window.addEventListener('blur', () => { keys.clear(); updateFocusHint(); });
+window.addEventListener('focus', updateFocusHint);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) keys.clear();
+  updateFocusHint();
 });
-window.addEventListener('keyup', (e) => keys.delete(e.code));
+if (canvas) {
+  canvas.addEventListener('pointerdown', focusGameCanvas);
+}
 
 function bindTouchBtn(id, field) {
   const el = document.getElementById(id);
@@ -1446,6 +1505,7 @@ function bindTouchBtn(id, field) {
     if (field === 'jump' && !touch.jump) jumpQueued = true;
     touch[field] = true;
     el.classList.add('pressed');
+    focusGameCanvas();
   };
   const off = (e) => { e.preventDefault(); touch[field] = false; el.classList.remove('pressed'); };
   el.addEventListener('pointerdown', on);
@@ -1462,20 +1522,20 @@ bindTouchBtn('t-boost', 'boost');
 bindTouchBtn('t-jump', 'jump');
 
 function getInput() {
-  const left = keys.has('KeyA') || keys.has('ArrowLeft') || touch.left;
-  const right = keys.has('KeyD') || keys.has('ArrowRight') || touch.right;
-  const gas = keys.has('KeyW') || keys.has('ArrowUp') || touch.gas;
-  const brake = keys.has('KeyS') || keys.has('ArrowDown') || touch.brake;
+  const left = keys.has('left') || touch.left;
+  const right = keys.has('right') || touch.right;
+  const gas = keys.has('gas') || touch.gas;
+  const brake = keys.has('brake') || touch.brake;
   const jumpPressed = jumpQueued;
   jumpQueued = false;
   return {
     steer: (left ? 1 : 0) - (right ? 1 : 0),
     throttle: gas ? 1 : 0,
     brake: brake ? 1 : 0,
-    handbrake: keys.has('Space') || touch.drift,
-    boost: keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.boost,
+    handbrake: keys.has('handbrake') || touch.drift,
+    boost: keys.has('boost') || touch.boost,
     jumpPressed,
-    jumpHeld: keys.has('KeyJ') || touch.jump,
+    jumpHeld: keys.has('jump') || touch.jump,
   };
 }
 
@@ -1516,6 +1576,8 @@ function resetCar() {
   car.driftLive = 0; car.driftTimer = 0;
   car.grounded = true;
   car.dashActive = false;
+  car.lastImpact = 0;
+  car.lastImpactType = '';
   if (car.jumpState) {
     car.jumpState.y = s.y;
     car.jumpState.vy = 0;
@@ -1540,16 +1602,27 @@ function startGame() {
   titleOverlay.classList.add('hidden');
   hud.classList.remove('hidden');
   audio.start();
+  focusGameCanvas();
 }
 
-document.getElementById('btn-drive').addEventListener('click', startGame);
-document.querySelectorAll('[data-tune]').forEach((btn) => btn.addEventListener('click', () => cycleTune(btn.dataset.tune)));
-btnWeather.addEventListener('click', () => applyWeather(weatherIdx + 1));
-btnTune.addEventListener('click', () => cycleTune());
-if (btnDash) btnDash.addEventListener('click', cycleDash);
-btnCamera.addEventListener('click', cycleCamera);
-btnAudio.addEventListener('click', toggleAudio);
-btnReset.addEventListener('click', resetCar);
+function bindHudButton(el, fn) {
+  if (!el) return;
+  el.addEventListener('click', (e) => {
+    fn(e);
+    if (e.currentTarget && e.currentTarget.blur) e.currentTarget.blur();
+    focusGameCanvas();
+  });
+}
+
+bindHudButton(document.getElementById('btn-drive'), startGame);
+document.querySelectorAll('[data-tune]').forEach((btn) => bindHudButton(btn, () => cycleTune(btn.dataset.tune)));
+bindHudButton(btnWeather, () => applyWeather(weatherIdx + 1));
+bindHudButton(btnTune, () => cycleTune());
+bindHudButton(btnDash, cycleDash);
+bindHudButton(btnCamera, cycleCamera);
+bindHudButton(btnAudio, toggleAudio);
+bindHudButton(btnReset, resetCar);
+bindHudButton(btnShotClose, () => shotDrawer && shotDrawer.classList.add('hidden'));
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -1659,13 +1732,25 @@ function animate(now) {
     audio.update(car);
   }
 
-  // Ride slightly above the crowned road ribbon (y + 0.11 on tarmac) so tires sit flush
-  const yLift = car.surface === 'tarmac' ? 0.11 : 0.0;
-  const groundY = sampleWorld(car.x, car.z).height;
+  // Ride flush on the crowned asphalt ribbon using exact cross-section height (no step drop at lane edges)
+  const wNow = sampleWorld(car.x, car.z);
+  const yLift = sampleRoadCrownLift(wNow.roadDist);
+  const groundY = wNow.height;
   const airH = Math.max(0, car.y - groundY);
   const landDip = car.jumpState ? car.jumpState.suspensionDip : 0;
   carRoot.position.set(car.x, car.y + yLift, car.z);
-  carRoot.rotation.set(0, car.heading, 0);
+  // Align chassis smoothly with road/terrain slope normal while grounded; level out gently while airborne
+  const gn = car.grounded && car.groundNormal ? car.groundNormal : { x: 0, y: 1, z: 0 };
+  const targetUp = animate._upVec || (animate._upVec = new THREE.Vector3(0, 1, 0));
+  const curUp = animate._curUp || (animate._curUp = new THREE.Vector3(0, 1, 0));
+  targetUp.set(gn.x, gn.y, gn.z).normalize();
+  curUp.lerp(targetUp, 1 - Math.exp(-12 * dt)).normalize();
+  const qYaw = animate._qYaw || (animate._qYaw = new THREE.Quaternion());
+  const qTilt = animate._qTilt || (animate._qTilt = new THREE.Quaternion());
+  const worldUp = animate._worldUp || (animate._worldUp = new THREE.Vector3(0, 1, 0));
+  qYaw.setFromAxisAngle(worldUp, car.heading);
+  qTilt.setFromUnitVectors(worldUp, curUp);
+  carRoot.quaternion.copy(qTilt).multiply(qYaw);
   carBodyPivot.position.y = car.heave - landDip * 0.55;
   carBodyPivot.rotation.set(car.pitch, 0, car.roll);
 
@@ -1771,7 +1856,7 @@ function animate(now) {
     boostFill.style.background = car.dashActive ? '#ffffff' : '';
     const surf = SURFACE_PARAMS[car.surface];
     if (car.lastImpact > 0.16 && car.lastImpactType) {
-      const hitLabels = { pine: 'TREE HIT', boulder: 'BOULDER HIT', pillar: 'POST HIT', lodge: 'LODGE WALL' };
+      const hitLabels = { pine: 'TREE HIT', boulder: 'BOULDER HIT', pillar: 'POST HIT', lodge: 'LODGE WALL', berm: 'SNOWBANK' };
       surfEl.textContent = hitLabels[car.lastImpactType] || 'IMPACT';
       surfEl.className = 'surface-badge surface-powder';
     } else if (!car.grounded && airH > 0.12) {

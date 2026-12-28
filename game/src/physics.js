@@ -1,20 +1,20 @@
 // Clean-room AWD rally & ice-drift physics with surface-aware grip, suspension feel, and drift scoring.
 
-import { sampleNormal, sampleWorld, WORLD_RADIUS, CHECKPOINTS, getWorldObstacles } from './terrain.js';
+import { sampleNormal, sampleWorld, WORLD_RADIUS, ROAD_HALF_WIDTH, CHECKPOINTS, getWorldObstacles } from './terrain.js';
 import { createJumpState, stepJumpPhysics } from './jump.js';
 import { createDashState, stepDashState } from './dash.js';
 
 export const HANDLING_TUNES = {
-  grip: { label: 'GRIP', lateralMult: 1.22, driftHold: 0.72, maxSpeed: 54, accel: 21 },
-  rally: { label: 'RALLY', lateralMult: 1.0, driftHold: 0.86, maxSpeed: 52, accel: 22.5 },
-  drift: { label: 'DRIFT', lateralMult: 0.76, driftHold: 0.96, maxSpeed: 50, accel: 24 },
+  grip: { label: 'GRIP', lateralMult: 1.35, driftHold: 0.72, maxSpeed: 54, accel: 21.5 },
+  rally: { label: 'RALLY', lateralMult: 1.05, driftHold: 0.86, maxSpeed: 52, accel: 22.5 },
+  drift: { label: 'DRIFT', lateralMult: 0.52, driftHold: 0.96, maxSpeed: 50, accel: 23.5 },
 };
 
 export const SURFACE_PARAMS = {
   tarmac: { label: 'COLD ASPHALT', grip: 1.0, drag: 0.24, rollResist: 0.015, bump: 0.02 },
-  snow: { label: 'HARD SNOW', grip: 0.68, drag: 0.34, rollResist: 0.026, bump: 0.08 },
-  ice: { label: 'BLACK ICE', grip: 0.34, drag: 0.16, rollResist: 0.008, bump: 0.01 },
-  powder: { label: 'DEEP POWDER', grip: 0.56, drag: 0.78, rollResist: 0.055, bump: 0.24 },
+  snow: { label: 'HARD SNOW', grip: 0.62, drag: 0.36, rollResist: 0.026, bump: 0.08 },
+  ice: { label: 'BLACK ICE', grip: 0.26, drag: 0.16, rollResist: 0.008, bump: 0.01 },
+  powder: { label: 'DEEP POWDER', grip: 0.48, drag: 0.82, rollResist: 0.055, bump: 0.22 },
 };
 
 export function createCarState(spawn) {
@@ -86,7 +86,7 @@ export function stepCarPhysics(car, input, dt, tuneKey = 'rally') {
 
   // Smooth steering curve that softens slightly at high speed
   const steerTarget = input.steer;
-  const steerRate = Math.abs(steerTarget) > Math.abs(car.steer) ? 7.5 : 10.5;
+  const steerRate = Math.abs(steerTarget) > Math.abs(car.steer) ? 8.2 : 11.5;
   car.steer += (steerTarget - car.steer) * clamp(steerRate * dt, 0, 1);
 
   const throttle = input.throttle;
@@ -134,13 +134,13 @@ export function stepCarPhysics(car, input, dt, tuneKey = 'rally') {
   }
   forwardVel = clamp(forwardVel, -18, tune.maxSpeed * (car.boosting ? 1.24 : 1.0));
 
-  // Steering & yaw dynamics (real tail-out feel on snow & ice)
+  // Steering & yaw dynamics: planted cornering on cold asphalt, effortless tail-out on handbrake/snow/ice
   const speedAbs = Math.abs(forwardVel);
-  const speedFactor = clamp(speedAbs / 5.5, 0, 1) * (1 - clamp((speedAbs - 26) / 62, 0, 0.42));
+  const speedFactor = clamp(speedAbs / 5.0, 0, 1) * (1 - clamp((speedAbs - 16) / 48, 0, 0.52));
   const reverseSign = forwardVel >= -0.2 ? 1 : -1;
-  const handbrakeYaw = handbrake && speedAbs > 4 ? 1.65 : 1.0;
-  const desiredYaw = car.steer * reverseSign * 2.25 * speedFactor * handbrakeYaw * (0.78 + 0.22 * (2 - tune.lateralMult));
-  const yawResponse = (handbrake ? 5.2 : 6.4) * (0.45 + 0.55 * surf.grip);
+  const handbrakeYaw = handbrake && speedAbs > 4 ? 1.72 : 1.0;
+  const desiredYaw = car.steer * reverseSign * 1.85 * speedFactor * handbrakeYaw * (0.86 + 0.14 * (2 - tune.lateralMult));
+  const yawResponse = (handbrake ? 5.6 : 7.8) * (0.48 + 0.52 * surf.grip);
   car.yawRate += (desiredYaw - car.yawRate) * clamp(yawResponse * dt, 0, 1);
   car.heading += car.yawRate * dt;
 
@@ -156,9 +156,10 @@ export function stepCarPhysics(car, input, dt, tuneKey = 'rally') {
   forwardVel = worldVx * nfx + worldVz * nfz;
   lateralVel = worldVx * nrx + worldVz * nrz;
 
-  // Lateral grip: lower on black ice, snow & handbrake for wide controllable drifts
+  // Surface-specific lateral grip: planted tarmac unless handbraking/drift tune; playful slip on snow & black ice
   const effectiveGrip = surf.grip * tune.lateralMult * (handbrake ? 0.24 : 1.0);
-  const dampRate = effectiveGrip * (handbrake ? 1.15 : 3.6);
+  const baseDamp = world.surface === 'tarmac' ? 11.2 : (world.surface === 'ice' ? 6.2 : 8.2);
+  const dampRate = effectiveGrip * (handbrake ? 2.4 : baseDamp);
   lateralVel *= Math.exp(-dampRate * dt);
 
   // Clamp peak forward speed cleanly
@@ -190,6 +191,35 @@ export function stepCarPhysics(car, input, dt, tuneKey = 'rally') {
   // Solid collision against spruce trunks, boulders, checkpoint pillars & timber rally lodge
   const CAR_RADIUS = 1.25;
   car.lastImpact = Math.max(0, car.lastImpact - dt * 2.5);
+
+  // Soft plowed-snowbank deflection along steep cliffside road drops (keeps flat lakeside access open!)
+  const afterRoad = sampleWorld(car.x, car.z);
+  const bermLimit = ROAD_HALF_WIDTH + 1.5;
+  if (car.grounded && afterRoad.roadDist > bermLimit && afterRoad.roadDist < bermLimit + 3.2 && afterRoad.lake < 0.25) {
+    const dx = car.x - afterRoad.roadSample.x;
+    const dz = car.z - afterRoad.roadSample.z;
+    const dLen = Math.hypot(dx, dz) || 1;
+    const outX = dx / dLen;
+    const outZ = dz / dLen;
+    const probeY = sampleWorld(afterRoad.roadSample.x + outX * 20, afterRoad.roadSample.z + outZ * 20).height;
+    if (afterRoad.roadSample.y - probeY > 1.2) {
+      car.x = afterRoad.roadSample.x + outX * bermLimit;
+      car.z = afterRoad.roadSample.z + outZ * bermLimit;
+      const vn = car.vx * outX + car.vz * outZ;
+      if (vn > 0) {
+        car.vx -= 1.22 * vn * outX;
+        car.vz -= 1.22 * vn * outZ;
+        car.vx *= 0.84;
+        car.vz *= 0.84;
+        if (vn > 2.2) {
+          car.lastImpact = Math.min(1.0, vn / 18);
+          car.lastImpactType = 'berm';
+          car.rollVel += Math.min(2.2, vn * 0.12);
+        }
+      }
+    }
+  }
+
   const { colliders } = getWorldObstacles();
   for (let i = 0; i < colliders.length; i++) {
     const c = colliders[i];
