@@ -256,7 +256,7 @@ export function getWorldObstacles() {
     if (rand() < 0.17) {
       const sc = 0.85 + rand() * 1.45;
       const rot = rand() * Math.PI * 2;
-      boulders.push({ x, y: w.height - 0.48 * sc, z, sc, rot });
+      boulders.push({ x, y: w.height - 0.78 * sc, z, sc, rot });
       colliders.push({ x, z, r: 1.55 * sc, type: 'boulder' });
     } else {
       const sc = 0.92 + rand() * 1.05;

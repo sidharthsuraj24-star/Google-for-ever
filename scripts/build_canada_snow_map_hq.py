@@ -28,7 +28,14 @@ if SCRIPT_DIR not in sys.path:
 
 from blender_utils import configure_cycles, create_camera, parse_script_args, reset_scene  # noqa: E402
 from build_canada_snow_car_hq import build_northstar_gtr  # noqa: E402
-from build_canada_snow_props_hq import build_alpine_pine, build_snow_boulder  # noqa: E402
+from build_canada_snow_props_hq import (  # noqa: E402
+    build_alpine_pine,
+    build_frost_birch,
+    build_snow_boulder,
+    build_snow_bush,
+    build_snow_drift,
+    build_snow_pine,
+)
 
 TEX_DIR = os.path.join(REPO_ROOT, "game", "textures", "snow")
 LAYOUT_PATH = os.path.join(REPO_ROOT, "kaggle", "canada_snow_layout.json")
@@ -198,17 +205,18 @@ def _build_snow_terrain(layout: dict, root: bpy.types.Object) -> None:
             f = bm.faces.new((a[0], d[0], c[0], b[0]))
             for loop, pt in zip(f.loops, (a, d, c, b)):
                 _, wx, wy, wz, rd, _ = pt
-                loop[uv_layer].uv = (wx * 0.08, wz * 0.08)
-                # Subtle alpine AO: cooler glacial blue in lower pockets and right next to road shoulders
-                bank_shade = 0.88 if (7.2 <= rd <= 11.5) else 1.0
+                loop[uv_layer].uv = (wx * 0.14, wz * 0.14)
+                # Wind-sculpted sastrugi shading: glacial icy-blue shadow troughs vs pure sunlit snow crests
+                wave = 0.5 + 0.5 * math.sin(wx * 0.14 + wz * 0.09 + math.sin(wz * 0.07) * 1.4)
+                bank_shade = 0.84 if (7.2 <= rd <= 11.8) else (0.91 + 0.09 * wave)
                 rock_t = max(0.0, min(1.0, (wy - 22.0) / 16.0))
-                r = (0.93 * bank_shade) * (1.0 - rock_t) + 0.30 * rock_t
-                g = (0.96 * bank_shade) * (1.0 - rock_t) + 0.36 * rock_t
-                bl = (1.00 * (0.94 + 0.06 * bank_shade)) * (1.0 - rock_t) + 0.46 * rock_t
+                r = (0.90 * bank_shade) * (1.0 - rock_t) + 0.28 * rock_t
+                g = (0.94 * bank_shade + 0.02 * wave) * (1.0 - rock_t) + 0.34 * rock_t
+                bl = (1.00 * (0.95 + 0.05 * bank_shade)) * (1.0 - rock_t) + 0.44 * rock_t
                 loop[vcol_layer] = (r, g, bl, 1.0)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mat_snow = _mat("Map_SnowGround", (0.94, 0.97, 1.0, 1.0), roughness=0.72, use_vcol=True, nor="snow_nor.webp")
+    mat_snow = _mat("Map_SnowGround", (0.94, 0.97, 1.0, 1.0), roughness=0.68, use_vcol=True, diff="snow_diff.webp", nor="snow_nor.webp")
     _link_obj("SnowTerrain", bm, mat_snow, root, smooth=True)
 
 
@@ -219,6 +227,7 @@ def _build_road_and_snowberms(layout: dict, root: bpy.types.Object) -> None:
     bm_r = bmesh.new()
     uv_r = bm_r.loops.layers.uv.new("UVMap")
     bm_b = bmesh.new()
+    uv_b = bm_b.loops.layers.uv.new("UVMap")
     vcol_b = bm_b.loops.layers.color.new("Col")
 
     r_rows = []
@@ -233,18 +242,20 @@ def _build_road_and_snowberms(layout: dict, root: bpy.types.Object) -> None:
         pts_r = [(-hw - 0.4, -0.06, 0.0), (-hw, 0.06, 0.14), (0.0, 0.125, 0.5), (hw, 0.06, 0.86), (hw + 0.4, -0.06, 1.0)]
         r_rows.append([(bm_r.verts.new(_t2b(s["x"] + rx * lat, s["y"] + dy, s["z"] + rz * lat)), u, dist * 0.14) for lat, dy, u in pts_r])
 
-        drift = math.sin(i * 0.45) * 0.14
+        # Organic wind-sculpted asymmetric plowed snowbanks (varied crest height, curled lip, cool blue shadows)
+        drift_l = math.sin(i * 0.43) * 0.22 + math.cos(i * 1.13) * 0.10 + math.sin(i * 0.19) * 0.14
+        drift_r = math.cos(i * 0.39) * 0.22 + math.sin(i * 1.07) * 0.10 + math.cos(i * 0.23) * 0.14
         pts_b = [
-            (-hw - 3.8, -0.28, (0.85, 0.90, 0.98)),
-            (-hw - 1.8, 0.62 + drift, (0.98, 0.99, 1.0)),
-            (-hw - 0.25, 0.16, (0.80, 0.86, 0.95)),
-            (-hw + 0.35, -0.10, (0.64, 0.70, 0.78)),
-            (hw - 0.35, -0.10, (0.64, 0.70, 0.78)),
-            (hw + 0.25, 0.16, (0.80, 0.86, 0.95)),
-            (hw + 1.8, 0.62 - drift, (0.98, 0.99, 1.0)),
-            (hw + 3.8, -0.28, (0.85, 0.90, 0.98)),
+            (-hw - 4.3, -0.32, 0.0, (0.80, 0.87, 0.96)),
+            (-hw - 2.0, 0.78 + drift_l, 0.45, (0.98, 0.99, 1.0)),
+            (-hw - 0.30, 0.22 + drift_l * 0.25, 0.82, (0.76, 0.84, 0.94)),
+            (-hw + 0.35, -0.10, 1.0, (0.58, 0.66, 0.76)),
+            (hw - 0.35, -0.10, 0.0, (0.58, 0.66, 0.76)),
+            (hw + 0.30, 0.22 + drift_r * 0.25, 0.18, (0.76, 0.84, 0.94)),
+            (hw + 2.0, 0.78 + drift_r, 0.55, (0.98, 0.99, 1.0)),
+            (hw + 4.3, -0.32, 1.0, (0.80, 0.87, 0.96)),
         ]
-        b_rows.append([(bm_b.verts.new(_t2b(s["x"] + rx * lat, s["y"] + dy, s["z"] + rz * lat)), col) for lat, dy, col in pts_b])
+        b_rows.append([(bm_b.verts.new(_t2b(s["x"] + rx * lat, s["y"] + dy, s["z"] + rz * lat)), u, dist * 0.22, col) for lat, dy, u, col in pts_b])
 
     for i in range(n):
         for j in range(4):
@@ -257,12 +268,13 @@ def _build_road_and_snowberms(layout: dict, root: bpy.types.Object) -> None:
                 a, b, c, d = b_rows[i][base + j], b_rows[i][base + j + 1], b_rows[i + 1][base + j + 1], b_rows[i + 1][base + j]
                 f = bm_b.faces.new((a[0], d[0], c[0], b[0]))
                 for loop, pt in zip(f.loops, (a, d, c, b)):
-                    loop[vcol_b] = (*pt[1], 1.0)
+                    loop[uv_b].uv = (pt[1] * 1.8, pt[2])
+                    loop[vcol_b] = (*pt[3], 1.0)
 
     bmesh.ops.recalc_face_normals(bm_r, faces=bm_r.faces)
     bmesh.ops.recalc_face_normals(bm_b, faces=bm_b.faces)
     mat_road = _mat("Map_PlowedRoad", (0.28, 0.32, 0.36, 1.0), metallic=0.14, roughness=0.44, diff="asphalt_snow_diff.webp", nor="asphalt_snow_nor.webp")
-    mat_berm = _mat("Map_SnowBerm", (0.95, 0.98, 1.0, 1.0), roughness=0.74, use_vcol=True)
+    mat_berm = _mat("Map_SnowBerm", (0.95, 0.98, 1.0, 1.0), roughness=0.66, use_vcol=True, diff="snow_diff.webp", nor="snow_nor.webp")
     _link_obj("PlowedRoad", bm_r, mat_road, root, smooth=True)
     _link_obj("SnowBerms", bm_b, mat_berm, root, smooth=True)
 
@@ -458,15 +470,23 @@ def main() -> None:
 
     pine_proto = build_alpine_pine()
     pine_proto.location = (0, 0, -200)
+    spine_proto = build_snow_pine()
+    spine_proto.location = (0, 0, -200)
+    birch_proto = build_frost_birch()
+    birch_proto.location = (0, 0, -200)
+    bush_proto = build_snow_bush()
+    bush_proto.location = (0, 0, -200)
+    drift_proto = build_snow_drift()
+    drift_proto.location = (0, 0, -200)
     boulder_proto = build_snow_boulder()
     boulder_proto.location = (0, 0, -200)
 
-    def _instance_hierarchy(proto, items, label):
+    def _instance_hierarchy(proto, items, label, sink_mult=0.0):
         parts = [ch for ch in proto.children if ch.type == "MESH"]
         for idx, it in enumerate(items):
             grp = bpy.data.objects.new(f"{label}_{idx}", None)
             bpy.context.collection.objects.link(grp)
-            grp.location = _t2b(it["x"], it["y"], it["z"])
+            grp.location = _t2b(it["x"], it["y"] - sink_mult * it["sc"], it["z"])
             grp.rotation_euler = (0.0, 0.0, it["rot"])
             grp.scale = (it["sc"], it["sc"], it["sc"])
             for p in parts:
@@ -477,8 +497,25 @@ def main() -> None:
                 dup.rotation_euler = p.rotation_euler
                 dup.scale = p.scale
 
-    _instance_hierarchy(pine_proto, layout["pines"][:140], "PineInst")
-    _instance_hierarchy(boulder_proto, layout["boulders"], "BoulderInst")
+    spruces, spines, birches = [], [], []
+    for idx, it in enumerate(layout["pines"][:160]):
+        m = idx % 10
+        if m < 5:
+            spruces.append(it)
+        elif m < 8:
+            spines.append(it)
+        else:
+            birches.append(it)
+
+    _instance_hierarchy(pine_proto, spruces, "SpruceInst")
+    _instance_hierarchy(spine_proto, spines, "SPineInst")
+    _instance_hierarchy(birch_proto, birches, "BirchInst")
+    _instance_hierarchy(boulder_proto, layout["boulders"], "BoulderInst", sink_mult=0.30)
+    # Scatter sculpted snowdrifts & bushes along road shoulders in reality shots
+    bush_items = [{"x": p["x"] + 2.6, "y": p["y"] + 0.12, "z": p["z"] - 1.8, "sc": 0.95, "rot": p["rot"] + 1.2} for p in spruces[:26]]
+    drift_items = [{"x": p["x"] - 3.2, "y": p["y"] + 0.18, "z": p["z"] + 2.4, "sc": 1.15, "rot": p["rot"] * 0.7} for p in spines[:18]]
+    _instance_hierarchy(bush_proto, bush_items, "BushInst")
+    _instance_hierarchy(drift_proto, drift_items, "DriftInst")
 
     # Place Northstar GT-R Rally right on the snowy start corridor facing along the pass
     car = build_northstar_gtr()

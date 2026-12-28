@@ -817,14 +817,12 @@ function populateProps(templates = {}) {
   while (propGroup.children.length) propGroup.remove(propGroup.children[0]);
 
   const pineProto = templates.AlpinePine || buildProceduralPine();
+  const sPineProto = templates.SnowPine || null;
+  const birchProto = templates.FrostBirch || null;
+  const bushProto = templates.SnowBush || null;
   const boulderProto = templates.SnowBoulder || null;
+  const driftProto = templates.SnowDrift || null;
   const postProto = templates.TrailPost || buildProceduralPost();
-
-  let seed = 20261227;
-  const rand = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
 
   const dum = new THREE.Object3D();
   const postMats = [];
@@ -845,15 +843,49 @@ function populateProps(templates = {}) {
   }
 
   const pineMats = [];
+  const sPineMats = [];
+  const birchMats = [];
   const boulderMats = [];
+  const bushMats = [];
+  const driftMats = [];
   const { pines, boulders } = getWorldObstacles();
+
   for (let i = 0; i < pines.length; i++) {
     const p = pines[i];
     dum.scale.setScalar(p.sc);
     dum.position.set(p.x, p.y, p.z);
     dum.rotation.set(0, p.rot, 0);
     dum.updateMatrix();
-    pineMats.push(dum.matrix.clone());
+    const pick = i % 10;
+    if (pick >= 8 && birchProto) birchMats.push(dum.matrix.clone());
+    else if (pick >= 5 && sPineProto) sPineMats.push(dum.matrix.clone());
+    else pineMats.push(dum.matrix.clone());
+
+    // Place occasional low snow-draped bushes & sastrugi snowdrifts near forest clearings (visual only!)
+    if (bushProto && i % 4 === 0) {
+      const bx = p.x + Math.cos(p.rot) * 3.2;
+      const bz = p.z + Math.sin(p.rot) * 3.2;
+      const bw = sampleWorld(bx, bz);
+      if (bw.roadDist > ROAD_HALF_WIDTH + 5.2 && bw.lake < 0.25) {
+        dum.scale.setScalar(0.72 + (i % 5) * 0.14);
+        dum.position.set(bx, bw.height - 0.14, bz);
+        dum.rotation.set(0, p.rot + 1.1, 0);
+        dum.updateMatrix();
+        bushMats.push(dum.matrix.clone());
+      }
+    }
+    if (driftProto && i % 6 === 2) {
+      const dx = p.x - Math.cos(p.rot) * 4.4;
+      const dz = p.z - Math.sin(p.rot) * 4.4;
+      const dw = sampleWorld(dx, dz);
+      if (dw.roadDist > ROAD_HALF_WIDTH + 6.0 && dw.lake < 0.2) {
+        dum.scale.setScalar(0.85 + (i % 4) * 0.22);
+        dum.position.set(dx, dw.height - 0.18, dz);
+        dum.rotation.set(0, p.rot * 0.4, 0);
+        dum.updateMatrix();
+        driftMats.push(dum.matrix.clone());
+      }
+    }
   }
   if (boulderProto) {
     for (let i = 0; i < boulders.length; i++) {
@@ -867,7 +899,11 @@ function populateProps(templates = {}) {
   }
 
   buildInstancedParts(postProto, postMats, () => false, () => false);
+  buildInstancedParts(driftProto, driftMats, () => false, () => true);
+  buildInstancedParts(bushProto, bushMats, () => false, (isBough) => !isBough);
   buildInstancedParts(boulderProto, boulderMats, () => true, () => true);
+  buildInstancedParts(birchProto, birchMats, () => true, () => true);
+  buildInstancedParts(sPineProto, sPineMats, (isBough) => !isBough, (isBough) => !isBough);
   buildInstancedParts(pineProto, pineMats, (isBough) => !isBough, (isBough) => !isBough);
 }
 
@@ -1001,29 +1037,72 @@ gltfLoader.load(
   './assets/canada_snow_props.glb',
   (gltf) => {
     const templates = {};
-    let sharedBoughMat = null;
-    ['AlpinePine', 'SnowBoulder', 'TrailPost'].forEach((name) => {
+    const sharedMats = {};
+    const propNames = ['AlpinePine', 'SnowPine', 'FrostBirch', 'SnowBush', 'SnowBoulder', 'SnowDrift', 'TrailPost'];
+    propNames.forEach((name) => {
       const obj = gltf.scene.getObjectByName(name);
       if (obj) {
         obj.traverse((n) => {
           if (n.isMesh) {
-            const isBough = (n.name || '').includes('Bough') || (n.name || '').includes('Tip');
-            n.castShadow = name !== 'TrailPost' && !isBough;
+            const nm = n.name || '';
+            const mn = (n.material && n.material.name) || '';
+            const isBough = nm.includes('Bough') || nm.includes('Tip') || nm.includes('Card');
+            const isSnowCap = mn.includes('PillowSnow') || nm.includes('SnowCap') || nm.includes('Snow') || nm.includes('Drift');
+            const isIce = mn.includes('Icicle') || nm.includes('Icicle');
+            n.castShadow = name !== 'TrailPost' && name !== 'SnowDrift' && name !== 'SnowBush' && !isBough;
             n.receiveShadow = !isBough;
-            if (n.material && (n.material.name || '').includes('Bough')) {
-              if (!sharedBoughMat) {
-                sharedBoughMat = new THREE.MeshLambertMaterial({
-                  name: n.material.name,
+            if (mn.includes('Bough')) {
+              if (!sharedMats.bough) {
+                sharedMats.bough = new THREE.MeshLambertMaterial({
+                  name: mn,
                   map: n.material.map,
-                  color: 0xe6f2ee,
-                  emissive: 0x0e231c,
-                  alphaTest: 0.22,
+                  color: 0xeaf4f2,
+                  emissive: 0x0a1c17,
+                  alphaTest: 0.34,
                   side: THREE.DoubleSide,
                 });
               }
-              n.material = sharedBoughMat;
-            } else if (n.material && 'envMapIntensity' in n.material) {
-              n.material.envMapIntensity = 0.0;
+              n.material = sharedMats.bough;
+            } else if (isSnowCap && !isIce) {
+              if (!sharedMats.snow) {
+                sharedMats.snow = new THREE.MeshStandardMaterial({
+                  name: 'Mat_PillowSnow',
+                  map: snowDiff,
+                  normalMap: snowNor,
+                  normalScale: new THREE.Vector2(1.45, 1.45),
+                  roughnessMap: snowRough,
+                  color: 0xf4f8ff,
+                  roughness: 0.64,
+                  metalness: 0.04,
+                  envMapIntensity: 0.26,
+                });
+              }
+              n.material = sharedMats.snow;
+            } else if (isIce) {
+              if (!sharedMats.ice) {
+                sharedMats.ice = new THREE.MeshStandardMaterial({
+                  name: 'Mat_IceIcicle',
+                  color: 0xbde2fa,
+                  roughness: 0.08,
+                  metalness: 0.18,
+                  transparent: true,
+                  opacity: 0.80,
+                  envMapIntensity: 1.5,
+                });
+              }
+              n.material = sharedMats.ice;
+            } else if (mn.includes('BirchBark')) {
+              if (!sharedMats.birch) {
+                sharedMats.birch = n.material;
+                if ('envMapIntensity' in sharedMats.birch) sharedMats.birch.envMapIntensity = 0.05;
+              }
+              n.material = sharedMats.birch;
+            } else if (n.material) {
+              if (!sharedMats[mn]) {
+                sharedMats[mn] = n.material;
+                if ('envMapIntensity' in sharedMats[mn]) sharedMats[mn].envMapIntensity = 0.04;
+              }
+              n.material = sharedMats[mn];
             }
           }
         });
@@ -1065,6 +1144,11 @@ function applyBlenderMap(root) {
     scene.remove(checkpointRings[0].beam.parent);
   }
 
+  // Blender SnowTerrain/SnowBerms UVs are already world-scaled (wx*0.14); reset repeat from fallback 36x36 -> 1x1!
+  snowDiff.repeat.set(1, 1);
+  snowNor.repeat.set(1, 1);
+  snowRough.repeat.set(1, 1);
+
   root.traverse((n) => {
     if (!n.isMesh) return;
     const nm = n.name || '';
@@ -1083,10 +1167,11 @@ function applyBlenderMap(root) {
         vertexColors: Boolean(n.geometry.attributes.color),
         map: snowDiff,
         normalMap: snowNor,
-        normalScale: new THREE.Vector2(isTerrain ? 1.35 : 1.0, isTerrain ? 1.35 : 1.0),
-        roughness: 0.72,
-        metalness: 0.03,
-        envMapIntensity: 0.0,
+        normalScale: new THREE.Vector2(isTerrain ? 1.85 : 1.55, isTerrain ? 1.85 : 1.55),
+        roughnessMap: snowRough,
+        roughness: isTerrain ? 0.72 : 0.66,
+        metalness: 0.04,
+        envMapIntensity: 0.28,
       });
     } else if (isRoad) {
       n.material = new THREE.MeshStandardMaterial({
