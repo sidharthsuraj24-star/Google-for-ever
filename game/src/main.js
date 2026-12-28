@@ -27,31 +27,31 @@ const WEATHER_MODES = [
     label: 'NOON',
     useHdriBg: false,
     envIntensity: 1.15,
-    skyTop: 0x0c4496,
-    skyMid: 0x4688d6,
-    skyBottom: 0xdceeff,
-    fogColor: 0xc8dff5,
-    fogDensity: 0.00135,
-    sunColor: 0xfff4dc,
-    sunIntensity: 3.35,
-    sunPos: [148, 66, -34],
-    hemiSky: 0x9ec8ff,
-    hemiGround: 0x2c568c,
-    hemiIntensity: 0.78,
+    skyTop: 0x1552a3,
+    skyMid: 0x5c9de0,
+    skyBottom: 0xe3f0fb,
+    fogColor: 0xd2e4f5,
+    fogDensity: 0.00145,
+    sunColor: 0xfff4de,
+    sunIntensity: 3.15,
+    sunPos: [152, 74, -48],
+    hemiSky: 0xa2cbff,
+    hemiGround: 0x355f91,
+    hemiIntensity: 0.84,
     headlightIntensity: 0.0,
     flareOpacity: 0.0,
-    snowOpacity: 0.50,
-    snowSize: 0.28,
+    snowOpacity: 0.44,
+    snowSize: 0.26,
     snowCountSpeed: 0.72,
-    exposure: 0.94,
-    cloudTint: 0xffffff,
-    sssColor: 0x8adfff,
-    sssStrength: 0.58,
-    glintStrength: 1.45,
-    haloStrength: 0.85,
-    haloTint: 0xfff6e8,
+    exposure: 0.93,
+    cloudTint: 0xfbfdff,
+    sssColor: 0x9de4ff,
+    sssStrength: 0.48,
+    glintStrength: 1.35,
+    haloStrength: 0.68,
+    haloTint: 0xfff7ec,
     starStrength: 0.0,
-    spindriftOpacity: 0.38,
+    spindriftOpacity: 0.30,
     spindriftSpeed: 6.5,
     refillRate: 0.014,
     powderTint: 0xf4f9ff,
@@ -71,7 +71,7 @@ const WEATHER_MODES = [
     fogDensity: 0.0021,
     sunColor: 0xffb884,
     sunIntensity: 2.55,
-    sunPos: [165, 24, 34],
+    sunPos: [168, 22, 26],
     hemiSky: 0x6f8fd6,
     hemiGround: 0x223866,
     hemiIntensity: 0.60,
@@ -85,7 +85,7 @@ const WEATHER_MODES = [
     sssColor: 0xffb380,
     sssStrength: 0.72,
     glintStrength: 1.75,
-    haloStrength: 0.88,
+    haloStrength: 0.82,
     haloTint: 0xffc48e,
     starStrength: 0.0,
     spindriftOpacity: 0.36,
@@ -108,7 +108,7 @@ const WEATHER_MODES = [
     fogDensity: 0.0028,
     sunColor: 0xc2dcff,
     sunIntensity: 1.15,
-    sunPos: [145, 42, -52],
+    sunPos: [148, 52, -62],
     hemiSky: 0x4b74ab,
     hemiGround: 0x0d1b33,
     hemiIntensity: 0.56,
@@ -122,7 +122,7 @@ const WEATHER_MODES = [
     sssColor: 0x62a8ff,
     sssStrength: 0.55,
     glintStrength: 1.35,
-    haloStrength: 0.94,
+    haloStrength: 0.78,
     haloTint: 0xb8dcff,
     starStrength: 1.0,
     spindriftOpacity: 0.34,
@@ -363,26 +363,25 @@ const skyMat = new THREE.ShaderMaterial({
         col = mix(col, cloudTint, cloud * 0.36);
       }
 
-      // Solar / lunar disc + Mie scattering + 22° prismatic ice-crystal halo ring + sundogs!
+      // Solar / lunar disc + smooth Mie glow + delicate prismatic 22° ice halo & sundogs
       float mu = clamp(dot(d, sDir), -1.0, 1.0);
       float ang = acos(mu);
-      col += sunColor * pow(max(mu, 0.0), 9.0) * 0.22;
-      col += sunColor * pow(max(mu, 0.0), 68.0) * 0.42;
-      col += mix(sunColor, vec3(1.0), 0.72) * smoothstep(0.9982, 0.9995, mu) * 1.65;
+      col += sunColor * pow(max(mu, 0.0), 8.0) * 0.14;
+      col += sunColor * pow(max(mu, 0.0), 56.0) * 0.28;
+      col += mix(sunColor, vec3(1.0), 0.78) * smoothstep(0.9986, 0.99965, mu) * 1.35;
 
-      // 22° ice halo (0.384 rad) with subtle real red-inner / cyan-outer ice dispersion
-      float rInner = exp(-pow((ang - 0.362) / 0.017, 2.0));
-      float rCore  = exp(-pow((ang - 0.384) / 0.022, 2.0));
-      float rOuter = exp(-pow((ang - 0.408) / 0.024, 2.0));
-      float horizonVis = smoothstep(-0.04, 0.12, d.y);
-      vec3 haloCol = vec3(1.0, 0.56, 0.34) * rInner * 0.28
-                   + haloTint * rCore * 0.52
-                   + vec3(0.58, 0.84, 1.0) * rOuter * 0.28;
-      // Parhelia (sundogs) glowing left & right of the sun along the 22° ring
-      float dogBand = exp(-pow((d.y - sDir.y) / 0.085, 2.0));
-      float sundog = exp(-pow((ang - 0.384) / 0.032, 2.0)) * dogBand * 0.85;
-      // Soft 6° ice corona
-      float corona = exp(-pow(ang / 0.11, 2.0)) * 0.24;
+      // Translucent razor-crisp 22° ice halo (0.384 rad): subtle amber inner rim -> soft white -> pale ice-cyan outer
+      float rInner = exp(-pow((ang - 0.369) / 0.0095, 2.0));
+      float rCore  = exp(-pow((ang - 0.384) / 0.0135, 2.0));
+      float rOuter = exp(-pow((ang - 0.401) / 0.0155, 2.0));
+      float horizonVis = smoothstep(-0.02, 0.14, d.y);
+      vec3 haloCol = vec3(1.0, 0.62, 0.38) * rInner * 0.14
+                   + haloTint * rCore * 0.22
+                   + vec3(0.62, 0.86, 1.0) * rOuter * 0.15;
+      // Subtle parhelia (sundogs) glowing left & right along the 22° ring
+      float dogBand = exp(-pow((d.y - sDir.y) / 0.068, 2.0));
+      float sundog = exp(-pow((ang - 0.384) / 0.020, 2.0)) * dogBand * 0.40;
+      float corona = exp(-pow(ang / 0.095, 2.0)) * 0.12;
       col += (haloCol + haloTint * (sundog + corona)) * haloStrength * horizonVis;
 
       gl_FragColor = vec4(col, 1.0);
@@ -945,6 +944,8 @@ const PHOTO_BB_VERT = `
   attribute float aFlip;
   attribute float aTintVar;
   uniform vec3 uSunDir;
+  uniform float uTime;
+  uniform float uSway;
   varying vec2 vUv;
   varying float vFogDepth;
   varying float vShade;
@@ -954,10 +955,12 @@ const PHOTO_BB_VERT = `
     float d = max(length(toCam), 0.001);
     vec3 fwd = toCam / d;
     vec3 right = vec3(fwd.z, 0.0, -fwd.x);
-    vec3 worldPos = aPos + right * (position.x * aSize.x) + vec3(0.0, position.y * aSize.y, 0.0);
+    float swayAmt = sin(uTime * 1.15 + aPos.x * 0.13 + aPos.z * 0.17) * 0.55 + sin(uTime * 2.3 + aPos.z * 0.29) * 0.22;
+    float swayOff = swayAmt * uv.y * uv.y * uSway;
+    vec3 worldPos = aPos + right * (position.x * aSize.x + swayOff) + vec3(0.0, position.y * aSize.y, 0.0);
     vec3 sunXZ = normalize(vec3(uSunDir.x, 0.0, uSunDir.z) + vec3(0.0001));
     float sideDot = dot(right, sunXZ);
-    vShade = aTintVar * (0.93 + 0.13 * sideDot * (position.x * 2.0) + 0.07 * uv.y);
+    vShade = aTintVar * (0.90 + 0.14 * sideDot * (position.x * 2.0) + 0.10 * uv.y);
     vec4 mvPos = viewMatrix * vec4(worldPos, 1.0);
     vFogDepth = -mvPos.z;
     gl_Position = projectionMatrix * mvPos;
@@ -1035,6 +1038,8 @@ function makePhotoLayer(url, items, isGround = false) {
       uFogDensity: { value: w0.fogDensity },
       uAlphaCutoff: { value: isGround ? 0.04 : 0.28 },
       uSoftBlend: { value: isGround ? 1.0 : 0.0 },
+      uTime: { value: 0 },
+      uSway: { value: isGround ? 0.0 : 0.16 },
     },
   });
   photoForestMats.push(mat);
@@ -1129,9 +1134,9 @@ function buildPhotoForest() {
 
   // Ground contact shadow discs (1 single draw call for all 260 trees & boulders!)
   if (shadowMatrices.length) {
-    const shTex = createGlowTex('rgba(20, 38, 62, 0.56)', 'rgba(28, 52, 82, 0.22)');
+    const shTex = createGlowTex('rgba(22, 46, 78, 0.52)', 'rgba(34, 64, 102, 0.16)');
     const shGeo = new THREE.PlaneGeometry(1, 1);
-    const shMat = new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false, opacity: 0.85 });
+    const shMat = new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false, opacity: 0.80, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const shInst = new THREE.InstancedMesh(shGeo, shMat, shadowMatrices.length);
     for (let i = 0; i < shadowMatrices.length; i++) shInst.setMatrixAt(i, shadowMatrices[i]);
     shInst.instanceMatrix.needsUpdate = true;
@@ -1177,11 +1182,21 @@ scene.add(carRoot);
 // Baked Cycles soft contact shadow decal sitting cleanly under car tires (matches ShadowCam ortho_scale=6.2)
 const shadowTex = texLoader.load('./assets/northstar_shadow.png');
 const contactShadow = new THREE.Mesh(
-  new THREE.PlaneGeometry(6.2, 6.2),
-  new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.72, depthWrite: false })
+  new THREE.PlaneGeometry(6.35, 6.35),
+  new THREE.MeshBasicMaterial({
+    map: shadowTex,
+    color: 0x102238,
+    transparent: true,
+    opacity: 0.86,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -6,
+  })
 );
 contactShadow.rotation.set(-Math.PI / 2, 0, Math.PI);
-contactShadow.position.y = 0.035;
+contactShadow.position.y = 0.075;
+contactShadow.renderOrder = 3;
 carRoot.add(contactShadow);
 
 let wheels = { fl: null, fr: null, rl: null, rr: null };
@@ -1253,15 +1268,15 @@ gltfLoader.load(
             m.depthWrite = false;
             m.envMapIntensity = 2.4;
           } else if (mname.includes('PearlWhite')) {
-            m.color.setHex(0xf2f5f9);
-            m.metalness = 0.18;
-            m.roughness = 0.12;
-            m.envMapIntensity = 1.65;
+            m.color.setHex(0xf5f8fc);
+            m.metalness = 0.24;
+            m.roughness = 0.14;
+            m.envMapIntensity = 1.85;
           } else if (mname.includes('CarbonWeave')) {
-            m.color.setHex(0x16191f);
-            m.metalness = 0.42;
-            m.roughness = 0.20;
-            m.envMapIntensity = 1.75;
+            m.color.setHex(0x10141a);
+            m.metalness = 0.46;
+            m.roughness = 0.22;
+            m.envMapIntensity = 1.55;
           } else if (mname.includes('Gunmetal') || mname.includes('Bronze') || mname.includes('Exhaust')) {
             m.envMapIntensity = 1.8;
           } else if (mname.includes('Crimson') || mname.includes('RallyPaint')) {
@@ -1541,21 +1556,23 @@ function patchSnowMaterial(mat, useDeform = true, isTerrain = true) {
       float _gC = ${useDeform ? 'texture2D(uDeformMap, clamp(_fduv, 0.0, 1.0)).g * _fInD' : '0.0'};
       float _dR = ${useDeform ? 'texture2D(uDeformMap, clamp(_fduv + vec2(_eps, 0.0), 0.0, 1.0)).r * _fInD' : '0.0'};
       float _dU = ${useDeform ? 'texture2D(uDeformMap, clamp(_fduv + vec2(0.0, _eps), 0.0, 1.0)).r * _fInD' : '0.0'};
-      // Cool blue alpine skylight fill in shaded troughs + deeper glacial blue inside compacted tire ruts
-      float _skyLift = smoothstep(0.35, 0.95, vSnowWNorm.y);
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(0.72, 0.84, 1.0), uSnowSkyTint * 1.15, 0.25), 0.35 * (1.0 - _skyLift * 0.4));
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.48, 0.76), clamp(_dC * 0.88, 0.0, 0.88));
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.98, 1.0), clamp(_gC * 0.38, 0.0, 0.38));`
+      // Cool blue alpine skylight fill in shaded troughs + crisp glacial-blue compacted tire ruts
+      float _skyLift = smoothstep(0.32, 0.92, vSnowWNorm.y);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(0.76, 0.87, 1.0), uSnowSkyTint * 1.12, 0.22), 0.28 * (1.0 - _skyLift * 0.42));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.43, 0.72), clamp(_dC * 0.94, 0.0, 0.94));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.98, 0.99, 1.0), clamp(_gC * 0.46, 0.0, 0.46));`
     );
 
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_maps>',
       `#include <normal_fragment_maps>
-      // Sculpted soft wind-drift mound shading across flat snow ground + crisp tire rut trench normals
-      float _mx = cos(vSnowWPos.x * 0.19 + sin(vSnowWPos.z * 0.11) * 1.4) * 0.24;
-      float _mz = sin(vSnowWPos.z * 0.16 + cos(vSnowWPos.x * 0.12) * 1.2) * 0.20;
-      vec3 _pert = vec3(_mx + (_dR - _dC) * 4.8, 0.0, _mz + (_dU - _dC) * 4.8);
-      normal = normalize(normal + mat3(viewMatrix) * _pert * 0.46);`
+      // Silky rolling snowdrift mounds (fade macro wave subtly with distance) + crisp tire rut walls
+      float _camDist = length(cameraPosition - vSnowWPos);
+      float _mFade = 1.0 - smoothstep(45.0, 175.0, _camDist) * 0.55;
+      float _mx = cos(vSnowWPos.x * 0.095 + sin(vSnowWPos.z * 0.065) * 1.5) * 0.14 * _mFade;
+      float _mz = sin(vSnowWPos.z * 0.088 + cos(vSnowWPos.x * 0.072) * 1.3) * 0.12 * _mFade;
+      vec3 _pert = vec3(_mx + (_dR - _dC) * 6.2, 0.0, _mz + (_dU - _dC) * 6.2);
+      normal = normalize(normal + mat3(viewMatrix) * _pert * 0.42);`
     );
 
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -1581,9 +1598,9 @@ function patchSnowMaterial(mat, useDeform = true, isTerrain = true) {
   };
 }
 
-// Upward-facing snow accumulation shader for Timber Lodge, Start Gantry, Rockies & boulders
-function patchAccumulationMaterial(mat, strength = 1.0) {
-  mat.customProgramCacheKey = () => `gfe_acc_${Math.round(strength * 100)}`;
+// Upward-facing snow accumulation shader (+ rugged granite cliff strata on Canadian Rockies peaks!)
+function patchAccumulationMaterial(mat, strength = 1.0, isRockies = false) {
+  mat.customProgramCacheKey = () => `gfe_acc_${Math.round(strength * 100)}_${isRockies ? 1 : 0}`;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, snowShaderUniforms);
     shader.vertexShader = shader.vertexShader.replace(
@@ -1608,7 +1625,23 @@ function patchAccumulationMaterial(mat, strength = 1.0) {
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
-      `#include <color_fragment>
+      isRockies
+        ? `#include <color_fragment>
+      float _upDot = vAccWNorm.y;
+      // Sedimentary Banff Rockies diagonal strata + vertical couloir ribs carved into cliff faces
+      float _warp = sin(vAccWPos.x * 0.028 + vAccWPos.z * 0.024) * 5.2;
+      float _strata = sin((vAccWPos.y + _warp) * 0.32) * 0.5 + 0.5;
+      float _ribs = sin(vAccWPos.x * 0.085 - vAccWPos.z * 0.065 + sin(vAccWPos.y * 0.09) * 1.8) * 0.5 + 0.5;
+      float _crag = sin(vAccWPos.x * 0.16 + vAccWPos.y * 0.18) * cos(vAccWPos.z * 0.14 - vAccWPos.y * 0.15);
+      vec3 _darkSlate = vec3(0.14, 0.19, 0.28);
+      vec3 _coolRock = vec3(0.31, 0.38, 0.48);
+      vec3 _granite = mix(_darkSlate, _coolRock, _strata * 0.55 + _ribs * 0.30 + (_crag * 0.5 + 0.5) * 0.15);
+      // Snow sticks to flatter ledges, ridges & couloir gullies; steep faces stay rugged granite!
+      float _snowNoise = (_ribs - 0.42) * 0.18 + (_strata - 0.5) * 0.10 + _crag * 0.09;
+      float _ridgeCap = smoothstep(55.0, 118.0, vAccWPos.y) * 0.14;
+      float _accMask = smoothstep(0.68, 0.89, _upDot + _snowNoise + _ridgeCap) * clamp(uSnowAccum * ${strength.toFixed(2)}, 0.0, 1.0);
+      diffuseColor.rgb = mix(_granite, vec3(0.90, 0.94, 0.99), _accMask);`
+        : `#include <color_fragment>
       float _upDot = vAccWNorm.y;
       float _patchN = (sin(vAccWPos.x * 0.23 + cos(vAccWPos.z * 0.19) * 1.7) * cos(vAccWPos.z * 0.21 - sin(vAccWPos.x * 0.17) * 1.4)) * 0.08 + 0.06;
       float _accMask = smoothstep(0.46, 0.80, _upDot + _patchN) * clamp(uSnowAccum * ${strength.toFixed(2)}, 0.0, 1.0);
@@ -1674,11 +1707,11 @@ function applyBlenderMap(root) {
         vertexColors: Boolean(n.geometry.attributes.color),
         map: snowDiff,
         normalMap: snowNor,
-        normalScale: new THREE.Vector2(isTerrain ? 1.85 : 1.55, isTerrain ? 1.85 : 1.55),
+        normalScale: new THREE.Vector2(isTerrain ? 0.88 : 0.78, isTerrain ? 0.88 : 0.78),
         roughnessMap: snowRough,
-        roughness: isTerrain ? 0.68 : 0.62,
-        metalness: 0.05,
-        envMapIntensity: 0.34,
+        roughness: isTerrain ? 0.74 : 0.70,
+        metalness: 0.03,
+        envMapIntensity: 0.26,
       });
       patchSnowMaterial(mat, true, isTerrain);
       n.material = mat;
@@ -1686,12 +1719,12 @@ function applyBlenderMap(root) {
       const mat = new THREE.MeshStandardMaterial({
         map: roadDiff,
         normalMap: roadNor,
-        normalScale: new THREE.Vector2(1.65, 1.65),
+        normalScale: new THREE.Vector2(1.10, 1.10),
         roughnessMap: roadRough,
-        roughness: 0.42,
-        metalness: 0.18,
-        envMapIntensity: 1.55,
-        color: 0x5d6978,
+        roughness: 0.62,
+        metalness: 0.04,
+        envMapIntensity: 0.56,
+        color: 0x3b4452,
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -2,
@@ -1705,20 +1738,24 @@ function applyBlenderMap(root) {
         envMapIntensity: 0.08,
         side: THREE.DoubleSide,
       });
-      patchAccumulationMaterial(mat, 0.72);
+      patchAccumulationMaterial(mat, 1.08, true);
       n.material = mat;
     } else if (isLamp) {
       n.geometry.computeBoundingBox(); const _lc = new THREE.Vector3(); n.geometry.boundingBox.getCenter(_lc); addLampHalo(n, _lc.x, _lc.y, _lc.z, nm.includes('Win') ? 4.4 : 3.2, nm.includes('Win') ? 0xffcb86 : 0xeef6ff);
     } else if (n.material) {
-      if ('envMapIntensity' in n.material) n.material.envMapIntensity = 0.08;
+      if ('envMapIntensity' in n.material) n.material.envMapIntensity = 0.12;
       if ((isLodge || isGantry) && !nm.includes('RoofSnow') && !nm.includes('Snow')) {
+        if (n.material.color && (nm.includes('Wall') || nm.includes('Post') || nm.includes('Beam') || nm.includes('Brace'))) {
+          n.material.color.multiplyScalar(0.76);
+        }
         patchAccumulationMaterial(n.material, 0.92);
       }
     }
   });
 
   scene.add(root);
-  assetStatus.textContent = 'Blender 5.2 Car + Map + Photo Forest';
+  assetStatus.textContent = 'Canada Snow Ready · Blender 5.2 + Photo Forest';
+  setTimeout(() => assetStatus.classList.add('is-ready'), 3200);
 }
 
 gltfLoader.load(
@@ -2064,6 +2101,9 @@ function applyWeather(idx) {
     pm.uniforms.uSunDir.value.copy(sunDirN);
     pm.uniforms.uFogColor.value.setHex(w.fogColor);
     pm.uniforms.uFogDensity.value = w.fogDensity;
+    if (pm.uniforms.uSway && pm.uniforms.uSway.value > 0) {
+      pm.uniforms.uSway.value = w.id === 'whiteout' ? 0.42 : (w.id === 'sunset' ? 0.22 : 0.16);
+    }
   }
   btnWeather.textContent = w.label;
 }
@@ -2345,9 +2385,9 @@ function updateCamera(dt) {
   const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
   const mode = CAMERA_MODES[camIdx];
   if (mode === 'CHASE') {
-    const dist = 5.9 + Math.min(1.6, car.speed * 0.032);
-    camPosTarget.set(car.x - fx * dist, car.y + 2.22, car.z - fz * dist);
-    camLookTarget.set(car.x + fx * 8.0, car.y + 1.25, car.z + fz * 8.0);
+    const dist = 6.05 + Math.min(1.75, car.speed * 0.034);
+    camPosTarget.set(car.x - fx * dist, car.y + 2.34, car.z - fz * dist);
+    camLookTarget.set(car.x + fx * 9.0, car.y + 1.18, car.z + fz * 9.0);
   } else if (mode === 'RALLY') {
     camPosTarget.set(car.x - fx * 5.0, car.y + 1.85, car.z - fz * 5.0);
     camLookTarget.set(car.x + fx * 8.5, car.y + 1.05, car.z + fz * 8.5);
@@ -2362,7 +2402,7 @@ function updateCamera(dt) {
   const smooth = mode === 'HOOD' ? 1 - Math.exp(-24 * dt) : 1 - Math.exp(-8.0 * dt);
   camera.position.lerp(camPosTarget, smooth);
   camera.lookAt(camLookTarget);
-  const targetFov = 56 + Math.min(18, car.speed * 0.32) + (car.boosting ? 9 : 0);
+  const targetFov = 56 + Math.min(16, car.speed * 0.28) + (car.dashActive ? 7 : (car.boosting ? 4 : 0));
   camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-6 * dt));
   camera.updateProjectionMatrix();
 }
@@ -2412,9 +2452,9 @@ function animate(now) {
   carBodyPivot.position.y = car.heave - landDip * 0.55;
   carBodyPivot.rotation.set(car.pitch, 0, car.roll);
 
-  contactShadow.position.y = 0.035 - airH;
-  contactShadow.scale.setScalar(1 + Math.min(0.45, airH * 0.18));
-  contactShadow.material.opacity = Math.max(0.18, 0.72 - airH * 0.18);
+  contactShadow.position.y = 0.075 - airH;
+  contactShadow.scale.setScalar(1.02 + Math.min(0.45, airH * 0.18));
+  contactShadow.material.opacity = Math.max(0.20, 0.86 - airH * 0.20);
 
   if (wheels.fl) { wheels.fl.rotation.y = car.steer * 0.52; wheels.fl.rotation.x = -car.wheelSpin; }
   if (wheels.fr) { wheels.fr.rotation.y = car.steer * 0.52; wheels.fr.rotation.x = -car.wheelSpin; }
@@ -2444,6 +2484,9 @@ function animate(now) {
   }
 
   snowShaderUniforms.uSnowTime.value += dt;
+  for (let pi = 0; pi < photoForestMats.length; pi++) {
+    if (photoForestMats[pi].uniforms.uTime) photoForestMats[pi].uniforms.uTime.value = snowShaderUniforms.uSnowTime.value;
+  }
   updateDeformOrigin(car.x, car.z);
   decaySnowDeform(dt, wMode.refillRate);
 
@@ -2462,7 +2505,7 @@ function animate(now) {
           stampSnowDeform(
             car.x + fx * frontBack + rx * side,
             car.z + fz * frontBack + rz * side,
-            0.62,
+            0.44,
             depth,
             ridge
           );
@@ -2492,7 +2535,7 @@ function animate(now) {
     });
 
     // Billowing powder dust clouds kicked up by speed, drifting & snowy shoulders
-    const kickPowder = car.drifting || car.surface === 'powder' || (car.surface === 'snow' && car.speed > 6) || (car.speed > 18);
+    const kickPowder = car.drifting || car.surface === 'powder' || (car.surface === 'snow' && car.speed > 3.2) || (car.speed > 14);
     if (kickPowder) {
       const isDeep = car.drifting || car.surface === 'powder';
       const count = isDeep ? 2 : 1;

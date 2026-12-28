@@ -457,6 +457,13 @@ html, body {
   font-size: 11px;
   color: var(--text-muted);
   backdrop-filter: blur(8px);
+  transition: opacity 0.65s ease, transform 0.65s ease;
+}
+
+.asset-status.is-ready {
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
 }
 
 .focus-hint {
@@ -520,7 +527,7 @@ html, body {
   font-size: 11px;
 }
 
-@media (max-width: 820px), (pointer: coarse) {
+@media (max-width: 820px), (hover: none) and (pointer: coarse) {
   .touch-controls {
     display: flex;
   }
@@ -567,7 +574,7 @@ html, body {
 
 .shot-toast {
   position: fixed;
-  top: 64px;
+  top: 72px;
   left: 50%;
   transform: translateX(-50%);
   padding: 6px 14px;
