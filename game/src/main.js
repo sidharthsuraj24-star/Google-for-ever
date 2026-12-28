@@ -1439,9 +1439,9 @@ function normalizeDrivingAction(e) {
   if (code === 'KeyS' || k === 's' || code === 'ArrowDown' || k === 'arrowdown') return 'brake';
   if (code === 'KeyA' || k === 'a' || code === 'ArrowLeft' || k === 'arrowleft') return 'left';
   if (code === 'KeyD' || k === 'd' || code === 'ArrowRight' || k === 'arrowright') return 'right';
-  if (code === 'Space' || k === ' ') return 'handbrake';
+  if (code === 'Space' || k === ' ' || code === 'KeyJ' || k === 'j') return 'jump';
+  if (code === 'AltLeft' || code === 'AltRight' || k === 'alt' || k === 'altgraph') return 'handbrake';
   if (code === 'ShiftLeft' || code === 'ShiftRight' || k === 'shift') return 'boost';
-  if (code === 'KeyJ' || k === 'j') return 'jump';
   if (code === 'KeyQ' || k === 'q') return 'shot';
   if (code === 'KeyC' || k === 'c') return 'cam';
   if (code === 'KeyT' || k === 't') return 'weather';
@@ -1458,19 +1458,19 @@ function onKeyDown(e) {
   if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
   const action = normalizeDrivingAction(e);
   if (!action) return;
-  if (['gas', 'brake', 'left', 'right', 'handbrake'].includes(action)) e.preventDefault();
+  if (['gas', 'brake', 'left', 'right', 'jump', 'handbrake'].includes(action)) e.preventDefault();
   if (action === 'shot') {
     if (!e.repeat) requestBugShot();
+    return;
+  }
+  if (!started && (action === 'start' || action === 'jump')) {
+    startGame();
+    focusGameCanvas();
     return;
   }
   if (action === 'jump' && !keys.has('jump')) jumpQueued = true;
   keys.add(action);
   updateFocusHint();
-  if (!started && (action === 'start' || action === 'handbrake')) {
-    startGame();
-    focusGameCanvas();
-    return;
-  }
   if (e.repeat) return;
   if (action === 'cam') cycleCamera();
   if (action === 'weather') applyWeather(weatherIdx + 1);
@@ -1482,11 +1482,13 @@ function onKeyDown(e) {
 
 function onKeyUp(e) {
   const action = normalizeDrivingAction(e);
-  if (action) keys.delete(action);
+  if (!action) return;
+  if (action === 'handbrake') e.preventDefault();
+  keys.delete(action);
 }
 
 window.addEventListener('keydown', onKeyDown, { passive: false });
-window.addEventListener('keyup', onKeyUp);
+window.addEventListener('keyup', onKeyUp, { passive: false });
 window.addEventListener('blur', () => { keys.clear(); updateFocusHint(); });
 window.addEventListener('focus', updateFocusHint);
 document.addEventListener('visibilitychange', () => {

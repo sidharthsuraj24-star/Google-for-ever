@@ -130,3 +130,18 @@ test('steep cliffside snowbank berm prevents plunging off road edge while keepin
   assert.ok(Math.abs(car.y - w.roadSample.y) < 0.25, 'Car dropped off the road cliff!');
 });
 
+test('Alt straight-line brake stops cleanly at zero without shifting into reverse', () => {
+  const sp = getSpawnTransform();
+  const car = createCarState(sp);
+  for (let f = 0; f < 60; f++) {
+    stepCarPhysics(car, { steer: 0, throttle: 1, brake: 0, handbrake: false, boost: false }, 1 / 60, 'rally');
+  }
+  assert.ok(car.speedKmh > 50);
+  for (let f = 0; f < 120; f++) {
+    stepCarPhysics(car, { steer: 0, throttle: 0, brake: 0, handbrake: true, boost: false }, 1 / 60, 'rally');
+  }
+  assert.ok(car.speedKmh <= 1, `Expected Alt straight brake to stop car, got ${car.speedKmh} km/h`);
+  assert.notEqual(car.gear, -1, 'Alt brake must not shift into reverse');
+});
+
+

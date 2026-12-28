@@ -122,13 +122,18 @@ export function stepCarPhysics(car, input, dt, tuneKey = 'rally') {
       longAccel -= brake * 12.5;
     }
   }
+  const prevForwardVel = forwardVel;
   if (handbrake) {
-    longAccel -= Math.sign(forwardVel) * 6.5 * (0.4 + 0.6 * surf.grip);
+    const hbDecel = Math.abs(car.steer) < 0.15 ? 21.5 : 8.5;
+    longAccel -= Math.sign(forwardVel) * hbDecel * (0.5 + 0.5 * surf.grip);
   }
 
   // Aerodynamic drag + surface snow resistance
   longAccel -= forwardVel * (surf.drag + Math.abs(forwardVel) * 0.0085);
   forwardVel += longAccel * dt;
+  if (handbrake && brake < 0.01 && prevForwardVel !== 0 && Math.sign(forwardVel) !== Math.sign(prevForwardVel)) {
+    forwardVel = 0;
+  }
   if (Math.abs(throttle) < 0.02 && Math.abs(brake) < 0.02 && Math.abs(forwardVel) < 0.18) {
     forwardVel = 0;
   }
