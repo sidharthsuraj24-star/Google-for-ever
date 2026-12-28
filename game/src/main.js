@@ -813,17 +813,233 @@ function buildInstancedParts(proto, matrices, castShadowFn, receiveShadowFn) {
   }
 }
 
+// Photorealistic 12-asset winter forest & snowkit extracted from user's transparent RGBA sheet
+const photoForestGroup = new THREE.Group();
+scene.add(photoForestGroup);
+const photoForestMats = [];
+const PHOTO_KIT_FILES = {
+  spruce_tall: './textures/snow/kit/spruce_tall.webp',
+  scots_pine: './textures/snow/kit/scots_pine.webp',
+  silver_birch: './textures/snow/kit/silver_birch.webp',
+  spruce_bushy: './textures/snow/kit/spruce_bushy.webp',
+  winter_oak: './textures/snow/kit/winter_oak.webp',
+  wind_pine: './textures/snow/kit/wind_pine.webp',
+  snow_drift: './textures/snow/kit/snow_drift.webp',
+  rock_cluster: './textures/snow/kit/rock_cluster.webp',
+  snow_log: './textures/snow/kit/snow_log.webp',
+  rock_outcrop: './textures/snow/kit/rock_outcrop.webp',
+  snow_mound: './textures/snow/kit/snow_mound.webp',
+  snow_bush: './textures/snow/kit/snow_bush.webp',
+};
+
+const PHOTO_BB_VERT = `
+  attribute vec3 aPos;
+  attribute vec2 aSize;
+  attribute float aFlip;
+  attribute float aTintVar;
+  uniform vec3 uSunDir;
+  varying vec2 vUv;
+  varying float vFogDepth;
+  varying float vShade;
+  void main() {
+    vUv = vec2(aFlip < 0.0 ? 1.0 - uv.x : uv.x, uv.y);
+    vec3 toCam = vec3(cameraPosition.x - aPos.x, 0.0, cameraPosition.z - aPos.z);
+    float d = max(length(toCam), 0.001);
+    vec3 fwd = toCam / d;
+    vec3 right = vec3(fwd.z, 0.0, -fwd.x);
+    vec3 worldPos = aPos + right * (position.x * aSize.x) + vec3(0.0, position.y * aSize.y, 0.0);
+    vec3 sunXZ = normalize(vec3(uSunDir.x, 0.0, uSunDir.z) + vec3(0.0001));
+    float sideDot = dot(right, sunXZ);
+    vShade = aTintVar * (0.93 + 0.13 * sideDot * (position.x * 2.0) + 0.07 * uv.y);
+    vec4 mvPos = viewMatrix * vec4(worldPos, 1.0);
+    vFogDepth = -mvPos.z;
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const PHOTO_BB_FRAG = `
+  uniform sampler2D uMap;
+  uniform vec3 uTint;
+  uniform vec3 uFogColor;
+  uniform float uFogDensity;
+  uniform float uAlphaCutoff;
+  uniform float uSoftBlend;
+  varying vec2 vUv;
+  varying float vFogDepth;
+  varying float vShade;
+  void main() {
+    vec4 tex = texture2D(uMap, vUv);
+    if (tex.a < uAlphaCutoff) discard;
+    vec3 col = tex.rgb * uTint * vShade;
+    float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+    col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+    gl_FragColor = vec4(col, uSoftBlend > 0.5 ? tex.a : 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+function makePhotoLayer(url, items, isGround = false) {
+  if (!items.length) return;
+  const tex = texLoader.load(url);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+
+  const base = new THREE.PlaneGeometry(1, 1);
+  base.translate(0, 0.5, 0);
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.index = base.index;
+  geo.attributes.position = base.attributes.position;
+  geo.attributes.uv = base.attributes.uv;
+  geo.instanceCount = items.length;
+
+  const aPos = new Float32Array(items.length * 3);
+  const aSize = new Float32Array(items.length * 2);
+  const aFlip = new Float32Array(items.length);
+  const aTintVar = new Float32Array(items.length);
+  items.forEach((it, i) => {
+    aPos[i * 3] = it.x;
+    aPos[i * 3 + 1] = it.y;
+    aPos[i * 3 + 2] = it.z;
+    aSize[i * 2] = it.w;
+    aSize[i * 2 + 1] = it.h;
+    aFlip[i] = it.flip;
+    aTintVar[i] = it.shade;
+  });
+  geo.setAttribute('aPos', new THREE.InstancedBufferAttribute(aPos, 3));
+  geo.setAttribute('aSize', new THREE.InstancedBufferAttribute(aSize, 2));
+  geo.setAttribute('aFlip', new THREE.InstancedBufferAttribute(aFlip, 1));
+  geo.setAttribute('aTintVar', new THREE.InstancedBufferAttribute(aTintVar, 1));
+
+  const w0 = WEATHER_MODES[weatherIdx];
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: PHOTO_BB_VERT,
+    fragmentShader: PHOTO_BB_FRAG,
+    transparent: isGround,
+    depthWrite: !isGround,
+    depthTest: true,
+    uniforms: {
+      uMap: { value: tex },
+      uTint: { value: new THREE.Color(0xf6f9ff) },
+      uSunDir: { value: new THREE.Vector3(...w0.sunPos).normalize() },
+      uFogColor: { value: new THREE.Color(w0.fogColor) },
+      uFogDensity: { value: w0.fogDensity },
+      uAlphaCutoff: { value: isGround ? 0.04 : 0.28 },
+      uSoftBlend: { value: isGround ? 1.0 : 0.0 },
+    },
+  });
+  photoForestMats.push(mat);
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = isGround ? 1 : 0;
+  photoForestGroup.add(mesh);
+}
+
+function buildPhotoForest() {
+  while (photoForestGroup.children.length) photoForestGroup.remove(photoForestGroup.children[0]);
+  photoForestMats.length = 0;
+
+  const { pines, boulders } = getWorldObstacles();
+  const buckets = {
+    spruce_tall: [], spruce_bushy: [], scots_pine: [], wind_pine: [], silver_birch: [], winter_oak: [],
+    rock_cluster: [], rock_outcrop: [], snow_drift: [], snow_mound: [], snow_log: [], snow_bush: [],
+  };
+  const shadowMatrices = [];
+  const dum = new THREE.Object3D();
+
+  // Exact same deterministic 221 solid trunk positions, upgraded to all 6 photorealistic tree species!
+  const treeSpecies = [
+    ['spruce_tall', 11.4], ['spruce_bushy', 10.6], ['spruce_tall', 10.8], ['scots_pine', 10.2],
+    ['spruce_bushy', 10.0], ['wind_pine', 9.8], ['silver_birch', 9.6], ['scots_pine', 10.0],
+    ['winter_oak', 9.2], ['spruce_tall', 11.0],
+  ];
+  for (let i = 0; i < pines.length; i++) {
+    const p = pines[i];
+    const [spKey, baseH] = treeSpecies[i % treeSpecies.length];
+    const h = baseH * p.sc;
+    const w = h * 0.75; // exact 384x512 aspect ratio
+    const gy = sampleWorld(p.x, p.z).height;
+    buckets[spKey].push({ x: p.x, y: gy - 0.35, z: p.z, w, h, flip: i % 2 === 0 ? 1 : -1, shade: 0.90 + (i % 5) * 0.045 });
+    dum.position.set(p.x, gy + 0.09, p.z);
+    dum.rotation.set(-Math.PI / 2, 0, 0);
+    dum.scale.set(2.8 * p.sc, 2.8 * p.sc, 1);
+    dum.updateMatrix();
+    shadowMatrices.push(dum.matrix.clone());
+
+    // Add lush ground snow bushes, sculpted sastrugi drifts & fallen logs around forest clearings
+    if (i % 3 === 0) {
+      const bx = p.x + Math.cos(p.rot) * 3.4;
+      const bz = p.z + Math.sin(p.rot) * 3.4;
+      const bw = sampleWorld(bx, bz);
+      if (bw.roadDist > ROAD_HALF_WIDTH + 4.8 && bw.lake < 0.25) {
+        const gKey = i % 9 === 0 ? 'snow_log' : (i % 6 === 0 ? 'snow_bush' : 'snow_drift');
+        const gh = (gKey === 'snow_drift' ? 2.5 : 2.15) * (0.85 + (i % 4) * 0.14);
+        buckets[gKey].push({ x: bx, y: bw.height - 0.42, z: bz, w: gh * 1.5, h: gh, flip: i % 2 === 0 ? -1 : 1, shade: 0.94 + (i % 3) * 0.04 });
+      }
+    }
+    if (i % 5 === 2) {
+      const dx = p.x - Math.cos(p.rot) * 4.5;
+      const dz = p.z - Math.sin(p.rot) * 4.5;
+      const dw = sampleWorld(dx, dz);
+      if (dw.roadDist > ROAD_HALF_WIDTH + 5.6 && dw.lake < 0.22) {
+        const gKey = i % 10 === 2 ? 'snow_mound' : 'snow_drift';
+        const gh = (gKey === 'snow_drift' ? 2.6 : 2.2) * (0.82 + (i % 4) * 0.15);
+        buckets[gKey].push({ x: dx, y: dw.height - 0.45, z: dz, w: gh * 1.5, h: gh, flip: i % 3 === 0 ? -1 : 1, shade: 0.96 });
+      }
+    }
+  }
+
+  // Exact same 39 solid granite boulder colliders, rendered with photorealistic craggy rock & icicle cutouts!
+  for (let i = 0; i < boulders.length; i++) {
+    const b = boulders[i];
+    const rKey = i % 2 === 0 ? 'rock_cluster' : 'rock_outcrop';
+    const gy = sampleWorld(b.x, b.z).height;
+    const h = 2.65 * b.sc;
+    buckets[rKey].push({ x: b.x, y: gy - 0.62 * b.sc, z: b.z, w: h * 1.5, h, flip: i % 2 === 0 ? 1 : -1, shade: 0.92 + (i % 4) * 0.04 });
+    dum.position.set(b.x, gy + 0.07, b.z);
+    dum.rotation.set(-Math.PI / 2, 0, 0);
+    dum.scale.set(2.5 * b.sc, 2.5 * b.sc, 1);
+    dum.updateMatrix();
+    shadowMatrices.push(dum.matrix.clone());
+  }
+
+  // Extra roadside snowdrifts & frosted bushes framing the pass right outside the plowed snowbanks
+  for (let i = 0; i < ROAD_SAMPLES.length; i += 9) {
+    const s = ROAD_SAMPLES[i];
+    const side = (i / 9) % 2 === 0 ? 1 : -1;
+    const dist = ROAD_HALF_WIDTH + 5.8 + (i % 5) * 1.1;
+    const px = s.x + s.tz * side * dist;
+    const pz = s.z - s.tx * side * dist;
+    const w = sampleWorld(px, pz);
+    if (w.lake > 0.25) continue;
+    const rKey = (i % 27 === 0) ? 'snow_bush' : ((i % 18 === 0) ? 'snow_mound' : 'snow_drift');
+    const gh = rKey === 'snow_bush' ? 2.25 : 2.15;
+    buckets[rKey].push({ x: px, y: w.height - 0.42, z: pz, w: gh * 1.5, h: gh, flip: side, shade: 0.96 });
+  }
+
+  // Ground contact shadow discs (1 single draw call for all 260 trees & boulders!)
+  if (shadowMatrices.length) {
+    const shTex = createGlowTex('rgba(20, 38, 62, 0.56)', 'rgba(28, 52, 82, 0.22)');
+    const shGeo = new THREE.PlaneGeometry(1, 1);
+    const shMat = new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false, opacity: 0.85 });
+    const shInst = new THREE.InstancedMesh(shGeo, shMat, shadowMatrices.length);
+    for (let i = 0; i < shadowMatrices.length; i++) shInst.setMatrixAt(i, shadowMatrices[i]);
+    shInst.instanceMatrix.needsUpdate = true;
+    photoForestGroup.add(shInst);
+  }
+
+  Object.entries(PHOTO_KIT_FILES).forEach(([key, url]) => {
+    const isGround = key.startsWith('rock_') || key.startsWith('snow_');
+    makePhotoLayer(url, buckets[key], isGround);
+  });
+}
+
 function populateProps(templates = {}) {
   while (propGroup.children.length) propGroup.remove(propGroup.children[0]);
-
-  const pineProto = templates.AlpinePine || buildProceduralPine();
-  const sPineProto = templates.SnowPine || null;
-  const birchProto = templates.FrostBirch || null;
-  const bushProto = templates.SnowBush || null;
-  const boulderProto = templates.SnowBoulder || null;
-  const driftProto = templates.SnowDrift || null;
   const postProto = templates.TrailPost || buildProceduralPost();
-
   const dum = new THREE.Object3D();
   const postMats = [];
   for (let i = 0; i < ROAD_SAMPLES.length; i += 4) {
@@ -841,70 +1057,8 @@ function populateProps(templates = {}) {
       postMats.push(dum.matrix.clone());
     }
   }
-
-  const pineMats = [];
-  const sPineMats = [];
-  const birchMats = [];
-  const boulderMats = [];
-  const bushMats = [];
-  const driftMats = [];
-  const { pines, boulders } = getWorldObstacles();
-
-  for (let i = 0; i < pines.length; i++) {
-    const p = pines[i];
-    dum.scale.setScalar(p.sc);
-    dum.position.set(p.x, p.y, p.z);
-    dum.rotation.set(0, p.rot, 0);
-    dum.updateMatrix();
-    const pick = i % 10;
-    if (pick >= 8 && birchProto) birchMats.push(dum.matrix.clone());
-    else if (pick >= 5 && sPineProto) sPineMats.push(dum.matrix.clone());
-    else pineMats.push(dum.matrix.clone());
-
-    // Place occasional low snow-draped bushes & sastrugi snowdrifts near forest clearings (visual only!)
-    if (bushProto && i % 4 === 0) {
-      const bx = p.x + Math.cos(p.rot) * 3.2;
-      const bz = p.z + Math.sin(p.rot) * 3.2;
-      const bw = sampleWorld(bx, bz);
-      if (bw.roadDist > ROAD_HALF_WIDTH + 5.2 && bw.lake < 0.25) {
-        dum.scale.setScalar(0.72 + (i % 5) * 0.14);
-        dum.position.set(bx, bw.height - 0.14, bz);
-        dum.rotation.set(0, p.rot + 1.1, 0);
-        dum.updateMatrix();
-        bushMats.push(dum.matrix.clone());
-      }
-    }
-    if (driftProto && i % 6 === 2) {
-      const dx = p.x - Math.cos(p.rot) * 4.4;
-      const dz = p.z - Math.sin(p.rot) * 4.4;
-      const dw = sampleWorld(dx, dz);
-      if (dw.roadDist > ROAD_HALF_WIDTH + 6.0 && dw.lake < 0.2) {
-        dum.scale.setScalar(0.85 + (i % 4) * 0.22);
-        dum.position.set(dx, dw.height - 0.18, dz);
-        dum.rotation.set(0, p.rot * 0.4, 0);
-        dum.updateMatrix();
-        driftMats.push(dum.matrix.clone());
-      }
-    }
-  }
-  if (boulderProto) {
-    for (let i = 0; i < boulders.length; i++) {
-      const b = boulders[i];
-      dum.scale.setScalar(b.sc);
-      dum.position.set(b.x, b.y, b.z);
-      dum.rotation.set(0, b.rot, 0);
-      dum.updateMatrix();
-      boulderMats.push(dum.matrix.clone());
-    }
-  }
-
   buildInstancedParts(postProto, postMats, () => false, () => false);
-  buildInstancedParts(driftProto, driftMats, () => false, () => true);
-  buildInstancedParts(bushProto, bushMats, () => false, (isBough) => !isBough);
-  buildInstancedParts(boulderProto, boulderMats, () => true, () => true);
-  buildInstancedParts(birchProto, birchMats, () => true, () => true);
-  buildInstancedParts(sPineProto, sPineMats, (isBough) => !isBough, (isBough) => !isBough);
-  buildInstancedParts(pineProto, pineMats, (isBough) => !isBough, (isBough) => !isBough);
+  buildPhotoForest();
 }
 
 // 7. Car wrapper, baked Cycles contact shadow, headlights & additive glow flares
@@ -1494,6 +1648,13 @@ function applyWeather(idx) {
   snowPoints.material.opacity = w.snowOpacity;
   snowPoints.material.size = w.snowSize;
   renderer.toneMappingExposure = w.exposure;
+  const kitTint = w.id === 'day' ? 0xf6f9ff : (w.id === 'twilight' ? 0x9aaad4 : 0x4c6282);
+  for (const pm of photoForestMats) {
+    pm.uniforms.uTint.value.setHex(kitTint);
+    pm.uniforms.uSunDir.value.set(...w.sunPos).normalize();
+    pm.uniforms.uFogColor.value.setHex(w.fogColor);
+    pm.uniforms.uFogDensity.value = w.fogDensity;
+  }
   btnWeather.textContent = w.label;
 }
 applyWeather(0);
