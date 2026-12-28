@@ -277,9 +277,10 @@ def build_alpine_pine() -> bpy.types.Object:
         (5.05, 6, 1.78, 1.78, -0.38, True),
         (5.65, 6, 1.54, 1.56, -0.34, True),
         (6.22, 6, 1.30, 1.34, -0.28, True),
-        (6.75, 5, 1.08, 1.14, -0.20, False),
-        (7.24, 5, 0.86, 0.94, -0.10, False),
-        (7.68, 4, 0.65, 0.72, 0.06, False),
+        (6.75, 6, 1.18, 1.24, -0.22, True),
+        (7.24, 5, 0.96, 1.05, -0.10, True),
+        (7.68, 5, 0.78, 0.88, 0.06, False),
+        (8.02, 4, 0.56, 0.68, 0.25, False),
     ]
     for w_idx, (z, count, blen, bwid, pitch, add_pillow) in enumerate(whorls):
         twist = w_idx * 0.49
@@ -294,21 +295,21 @@ def build_alpine_pine() -> bpy.types.Object:
                 bl,
                 mats["bough"],
                 root,
-                (0.0, 0.0, z + rng.uniform(-0.08, 0.08)),
+                (0.0, 0.0, z + rng.uniform(-0.06, 0.06)),
                 (pt_pitch, rng.uniform(-0.10, 0.10), yaw),
                 droop=0.25,
             )
-            # Volumetric 3D snow pillow sitting right on top of alternating heavy primary boughs!
+            # Volumetric 3D snow pillow sitting snugly directly atop the boughs (no gaps!)
             if add_pillow and (i % 2 == 0 or w_idx % 2 == 0) and i < 4:
-                dist = bl * rng.uniform(0.38, 0.56)
+                dist = bl * rng.uniform(0.36, 0.52)
                 px = -math.sin(yaw) * dist
                 py = math.cos(yaw) * dist
-                pz = z + math.sin(pt_pitch) * dist * 0.55 - 0.16 * (dist ** 1.15) + 0.18
+                pz = z + math.sin(pt_pitch) * dist * 0.52 - 0.16 * (dist ** 1.12) + 0.08
                 _make_snow_pillow(
                     f"Pine_SnowCap_{w_idx}_{i}",
-                    bw * 0.30,
-                    bl * 0.34,
-                    0.18 + 0.05 * (1.0 - w_idx / len(whorls)),
+                    bw * 0.28,
+                    bl * 0.30,
+                    0.16 + 0.05 * (1.0 - w_idx / len(whorls)),
                     mats["snow"],
                     root,
                     (px, py, pz),
@@ -317,24 +318,22 @@ def build_alpine_pine() -> bpy.types.Object:
                     subdiv=1,
                 )
 
-    for i in range(3):
-        _make_bough_card(f"Pine_Tip_{i}", 0.78, 1.45, mats["bough"], root, (0, 0, 7.65), (math.radians(82), 0, i * math.pi / 3.0), droop=0.05)
-    # Soft snow cap near spire shoulder
-    _make_snow_pillow("Pine_TopSnow", 0.36, 0.36, 0.24, mats["snow"], root, (0, 0, 7.55), seed=99.0, subdiv=1)
+    for i in range(4):
+        _make_bough_card(f"Pine_Tip_{i}", 0.92, 1.25, mats["bough"], root, (0, 0, 7.82), (math.radians(66), 0, i * math.pi / 2.0), droop=0.06)
+    _make_snow_pillow("Pine_TopSnow", 0.34, 0.34, 0.20, mats["snow"], root, (0, 0, 7.72), seed=99.0, subdiv=1)
     return root
 
 
 def build_snow_pine() -> bpy.types.Object:
-    """Hero #2: Curving Lodgepole/Scots alpine pine with visible warm bark limbs & snow cushions."""
+    """Hero #2: Curving Lodgepole/Scots alpine pine with lush dense foliage pads & hugged snow cushions."""
     mats = _shared_mats()
     root = bpy.data.objects.new("SnowPine", None)
     bpy.context.collection.objects.link(root)
 
-    # Organic S-curved rugged trunk matching reference trees #2 & #6
     trunk_pts = [
-        (Vector((0.0, 0.0, -0.15)), 0.40),
-        (Vector((0.05, 0.0, 0.45)), 0.28),
-        (Vector((0.28, -0.10, 2.0)), 0.24),
+        (Vector((0.0, 0.0, -0.15)), 0.42),
+        (Vector((0.05, 0.0, 0.45)), 0.30),
+        (Vector((0.28, -0.10, 2.0)), 0.25),
         (Vector((0.08, 0.16, 3.8)), 0.20),
         (Vector((-0.24, 0.10, 5.4)), 0.15),
         (Vector((-0.05, -0.04, 6.9)), 0.09),
@@ -343,99 +342,108 @@ def build_snow_pine() -> bpy.types.Object:
     _make_curved_tube("SPine_Trunk", trunk_pts, 9, mats["bark"], root, v_scale=2.2)
 
     limbs = [
-        # (start_pt, mid_pt, end_pt, r0, scale)
-        (Vector((0.20, -0.05, 2.9)), Vector((1.15, -0.45, 3.15)), Vector((2.10, -0.70, 2.95)), 0.12, 1.05),
-        (Vector((0.12, 0.12, 3.7)), Vector((-1.05, 0.55, 3.95)), Vector((-2.05, 0.90, 3.80)), 0.12, 1.15),
-        (Vector((-0.02, 0.14, 4.6)), Vector((0.85, 1.05, 4.90)), Vector((1.65, 1.65, 4.78)), 0.10, 0.98),
-        (Vector((-0.18, 0.10, 5.3)), Vector((-1.15, -0.60, 5.65)), Vector((-1.85, -1.05, 5.55)), 0.10, 0.95),
-        (Vector((-0.12, 0.02, 6.2)), Vector((0.78, -0.55, 6.60)), Vector((1.35, -0.82, 6.55)), 0.08, 0.85),
-        (Vector((-0.04, -0.02, 6.9)), Vector((-0.65, 0.35, 7.35)), Vector((-1.05, 0.55, 7.32)), 0.07, 0.78),
+        (Vector((0.20, -0.05, 2.85)), Vector((1.05, -0.40, 3.15)), Vector((1.95, -0.68, 3.05)), 0.13, 1.15),
+        (Vector((0.12, 0.12, 3.65)), Vector((-0.98, 0.50, 3.95)), Vector((-1.95, 0.85, 3.88)), 0.13, 1.22),
+        (Vector((-0.02, 0.14, 4.55)), Vector((0.82, 0.98, 4.90)), Vector((1.60, 1.55, 4.82)), 0.11, 1.08),
+        (Vector((-0.18, 0.10, 5.25)), Vector((-1.08, -0.55, 5.60)), Vector((-1.80, -1.00, 5.55)), 0.10, 1.05),
+        (Vector((-0.12, 0.02, 6.15)), Vector((0.72, -0.48, 6.55)), Vector((1.30, -0.78, 6.52)), 0.08, 0.92),
+        (Vector((-0.04, -0.02, 6.88)), Vector((-0.60, 0.30, 7.30)), Vector((-1.00, 0.52, 7.30)), 0.07, 0.86),
     ]
     rng = random.Random(4219)
     for idx, (p0, p1, p2, r0, sc) in enumerate(limbs):
-        _make_curved_tube(f"SPine_Limb_{idx}", [(p0, r0), (p1, r0 * 0.65), (p2, r0 * 0.28)], 6, mats["bark"], root, v_scale=2.0)
-        # Cluster of needle cards fanned out at limb pad
-        ang = math.atan2(p2.y - p0.y, p2.x - p0.x)
-        for k in range(3):
-            yaw = ang - math.pi * 0.5 + (k - 1) * 0.92
-            _make_bough_card(f"SPine_Card_{idx}_{k}", 1.55 * sc, 1.65 * sc, mats["bough"], root, p2 * 0.76 + p1 * 0.24 - Vector((0, 0, 0.08)), (-0.18, 0.0, yaw), droop=0.14)
-        # Lush puffy 3D snow cushion crowning each horizontal pad
-        _make_snow_pillow(f"SPine_Pad_{idx}", 1.15 * sc, 0.98 * sc, 0.34 * sc, mats["snow"], root, p2 * 0.72 + p1 * 0.28 + Vector((0, 0, 0.24)), (0.0, 0.0, rng.uniform(0, math.tau)), seed=idx * 5.7, subdiv=2)
-        _make_snow_pillow(f"SPine_SubPad_{idx}", 0.72 * sc, 0.65 * sc, 0.24 * sc, mats["snow"], root, p1 + Vector((0, 0, 0.22)), (0.0, 0.0, rng.uniform(0, math.tau)), seed=idx * 9.3, subdiv=1)
+        _make_curved_tube(f"SPine_Limb_{idx}", [(p0, r0), (p1, r0 * 0.65), (p2, r0 * 0.30)], 6, mats["bark"], root, v_scale=2.0)
+        pad_ctr = p2 * 0.66 + p1 * 0.34
+        # Dense 6-card 360-degree evergreen needle cushion (zero bare pancake look!)
+        for k in range(6):
+            yaw = (k / 6.0) * math.tau + rng.uniform(-0.18, 0.18)
+            pitch = -0.22 + (k % 2) * 0.24
+            _make_bough_card(
+                f"SPine_Card_{idx}_{k}",
+                1.85 * sc,
+                1.95 * sc,
+                mats["bough"],
+                root,
+                pad_ctr + Vector((0, 0, -0.04 + (k % 2) * 0.10)),
+                (pitch, rng.uniform(-0.08, 0.08), yaw),
+                droop=0.18,
+            )
+        # Nested multi-lobe snow pillows hugging down directly into the evergreen foliage
+        _make_snow_pillow(f"SPine_Pad_{idx}", 0.92 * sc, 0.82 * sc, 0.28 * sc, mats["snow"], root, pad_ctr + Vector((0, 0, 0.14)), (0.0, 0.0, rng.uniform(0, math.tau)), seed=idx * 5.7, subdiv=2)
+        _make_snow_pillow(f"SPine_SubPadA_{idx}", 0.68 * sc, 0.60 * sc, 0.22 * sc, mats["snow"], root, p1 + Vector((0.18, -0.12, 0.14)), (0.0, 0.0, rng.uniform(0, math.tau)), seed=idx * 9.3, subdiv=1)
+        _make_snow_pillow(f"SPine_SubPadB_{idx}", 0.56 * sc, 0.52 * sc, 0.18 * sc, mats["snow"], root, p2 * 0.84 + p1 * 0.16 + Vector((0, 0, 0.10)), (0.0, 0.0, rng.uniform(0, math.tau)), seed=idx * 12.1, subdiv=1)
 
-    # Crown cap
-    for k in range(3):
-        _make_bough_card(f"SPine_CrownCard_{k}", 1.45, 1.55, mats["bough"], root, (0.05, 0.0, 7.55), (-0.12, 0.0, k * math.tau / 3.0), droop=0.12)
-    _make_snow_pillow("SPine_CrownSnow", 1.12, 1.05, 0.38, mats["snow"], root, (0.05, 0.0, 7.88), seed=31.4, subdiv=2)
+    # Full dense crown cluster
+    for k in range(6):
+        _make_bough_card(f"SPine_CrownCard_{k}", 1.75, 1.85, mats["bough"], root, (0.05, 0.0, 7.50), (-0.16 + (k % 2) * 0.26, 0.0, k * math.tau / 6.0), droop=0.16)
+    _make_snow_pillow("SPine_CrownSnow", 0.96, 0.90, 0.30, mats["snow"], root, (0.05, 0.0, 7.72), seed=31.4, subdiv=2)
     return root
 
 
 def build_frost_birch() -> bpy.types.Object:
-    """Hero #3: Slender frosted silver birch with white lenticel bark & graceful arching twigs."""
+    """Hero #3: Silver birch with crisp white lenticel bark & dark contrasting frosted branches."""
     mats = _shared_mats()
     root = bpy.data.objects.new("FrostBirch", None)
     bpy.context.collection.objects.link(root)
 
-    # Main slender leaning white trunk
     t_main = [
-        (Vector((0.0, 0.0, -0.15)), 0.26),
-        (Vector((0.0, 0.0, 0.4)), 0.18),
-        (Vector((0.08, 0.04, 2.2)), 0.14),
-        (Vector((-0.06, 0.12, 4.2)), 0.10),
-        (Vector((0.06, 0.08, 6.2)), 0.055),
-        (Vector((-0.04, 0.02, 7.7)), 0.022),
+        (Vector((0.0, 0.0, -0.15)), 0.30),
+        (Vector((0.0, 0.0, 0.45)), 0.22),
+        (Vector((0.10, 0.04, 2.2)), 0.17),
+        (Vector((-0.08, 0.14, 4.2)), 0.12),
+        (Vector((0.08, 0.08, 6.2)), 0.068),
+        (Vector((-0.04, 0.02, 7.8)), 0.028),
     ]
-    _make_curved_tube("Birch_Trunk", t_main, 8, mats["birch"], root, v_scale=1.9)
+    _make_curved_tube("Birch_Trunk", t_main, 8, mats["birch"], root, v_scale=2.2)
 
-    # Twin secondary fork rising gracefully from low trunk
     t_fork = [
-        (Vector((0.04, 0.02, 2.0)), 0.11),
-        (Vector((-0.38, -0.22, 3.6)), 0.085),
-        (Vector((-0.62, -0.32, 5.4)), 0.052),
-        (Vector((-0.78, -0.26, 6.9)), 0.022),
+        (Vector((0.04, 0.02, 2.0)), 0.13),
+        (Vector((-0.44, -0.24, 3.6)), 0.10),
+        (Vector((-0.72, -0.34, 5.4)), 0.062),
+        (Vector((-0.90, -0.28, 7.0)), 0.028),
     ]
-    _make_curved_tube("Birch_Fork", t_fork, 7, mats["birch"], root, v_scale=1.9)
+    _make_curved_tube("Birch_Fork", t_fork, 7, mats["birch"], root, v_scale=2.2)
 
     rng = random.Random(8842)
-    # Sweeping frosted white twig arches radiating around the upper canopy
-    for i in range(12):
-        h = 3.0 + (i / 11.0) * 3.8
+    # Visible dark woody primary arches + delicate rime-snowed weeping secondary tips so silhouette pops!
+    for i in range(14):
+        h = 2.6 + (i / 13.0) * 4.2
         yaw = i * 2.399 + rng.uniform(-0.2, 0.2)
         dir_xy = Vector((math.cos(yaw), math.sin(yaw), 0.0))
         base = Vector((0.0, 0.0, h))
         if i % 3 == 0:
-            base += Vector((-0.42, -0.22, 0.1))
-        out_len = 1.45 - 0.55 * (i / 12.0) + rng.uniform(-0.15, 0.22)
-        p1 = base + dir_xy * (out_len * 0.55) + Vector((0, 0, 0.65))
-        p2 = base + dir_xy * out_len + Vector((0, 0, 0.18))
-        p3 = base + dir_xy * (out_len * 1.15) + Vector((0, 0, -0.68))  # delicate weeping tip
-        _make_curved_tube(f"Birch_Branch_{i}", [(base, 0.042), (p1, 0.028), (p2, 0.018), (p3, 0.008)], 5, mats["snow"], root, v_scale=1.0)
-        # Fine side frost-rime sub-twigs
+            base += Vector((-0.48, -0.24, 0.1))
+        out_len = 1.65 - 0.55 * (i / 14.0) + rng.uniform(-0.15, 0.24)
+        p1 = base + dir_xy * (out_len * 0.52) + Vector((0, 0, 0.72))
+        p2 = base + dir_xy * out_len + Vector((0, 0, 0.22))
+        p3 = base + dir_xy * (out_len * 1.18) + Vector((0, 0, -0.68))
+        _make_curved_tube(f"Birch_Branch_{i}", [(base, 0.062), (p1, 0.042), (p2, 0.026)], 5, mats["bark"], root, v_scale=1.2)
+        _make_curved_tube(f"Birch_Weep_{i}", [(p2, 0.028), (p3, 0.012)], 5, mats["snow"], root, v_scale=1.0)
         for side in (-1, 1):
             s_dir = Vector((math.cos(yaw + side * 0.72), math.sin(yaw + side * 0.72), 0.0))
-            sp2 = p1 + s_dir * 0.55 + Vector((0, 0, -0.35))
-            _make_curved_tube(f"Birch_Twig_{i}_{side}", [(p1, 0.018), (sp2, 0.008)], 4, mats["snow"], root, v_scale=1.0)
+            sp2 = p1 + s_dir * 0.72 + Vector((0, 0, -0.32))
+            _make_curved_tube(f"Birch_Twig_{i}_{side}", [(p1, 0.026), (sp2, 0.011)], 4, mats["bark"], root, v_scale=1.0)
+            if i % 2 == 0:
+                _make_snow_pillow(f"Birch_Rime_{i}_{side}", 0.28, 0.18, 0.10, mats["snow"], root, p1 * 0.5 + sp2 * 0.5 + Vector((0, 0, 0.06)), seed=i * 3.1 + side, subdiv=1)
     return root
 
 
 def build_snow_bush() -> bpy.types.Object:
-    """Ground prop #6: Low evergreen frosted bush topped with plump snow cushions."""
+    """Ground prop #6: Lush evergreen frosted bush blanketed in thick snow cushions."""
     mats = _shared_mats()
     root = bpy.data.objects.new("SnowBush", None)
     bpy.context.collection.objects.link(root)
 
     rng = random.Random(5512)
-    for i in range(9):
-        yaw = (i / 9.0) * math.tau + rng.uniform(-0.18, 0.18)
-        pitch = rng.uniform(0.10, 0.48)
-        _make_bough_card(f"Bush_Card_{i}", 1.18, 1.38, mats["bough"], root, (0, 0, 0.18), (pitch, rng.uniform(-0.1, 0.1), yaw), droop=0.22)
-    # Plump clustered snow pillows draping the bush crown
+    for i in range(14):
+        yaw = (i / 14.0) * math.tau + rng.uniform(-0.18, 0.18)
+        pitch = 0.08 + (i % 3) * 0.28
+        _make_bough_card(f"Bush_Card_{i}", 1.32, 1.52, mats["bough"], root, (0, 0, 0.08 + (i % 3) * 0.14), (pitch, rng.uniform(-0.1, 0.1), yaw), droop=0.28)
     pillows = [
-        ((0.0, 0.0, 0.92), 0.62, 0.56, 0.32),
-        ((0.68, 0.25, 0.54), 0.52, 0.44, 0.25),
-        ((-0.65, 0.35, 0.58), 0.50, 0.46, 0.26),
-        ((0.18, -0.68, 0.52), 0.54, 0.42, 0.24),
-        ((-0.42, -0.58, 0.46), 0.46, 0.40, 0.22),
+        ((0.0, 0.0, 0.86), 0.60, 0.54, 0.28),
+        ((0.68, 0.25, 0.48), 0.52, 0.44, 0.23),
+        ((-0.65, 0.35, 0.52), 0.50, 0.46, 0.24),
+        ((0.18, -0.68, 0.46), 0.52, 0.42, 0.22),
+        ((-0.42, -0.58, 0.42), 0.46, 0.40, 0.20),
     ]
     for idx, (loc, rx, ry, rz) in enumerate(pillows):
         _make_snow_pillow(f"Bush_Snow_{idx}", rx, ry, rz, mats["snow"], root, loc, seed=idx * 4.3, subdiv=1)
@@ -449,7 +457,6 @@ def build_snow_boulder() -> bpy.types.Object:
     bpy.context.collection.objects.link(root)
 
     stones = [
-        # (offset, sx, sy, sz, seed)
         ((0.0, 0.0, 0.42), 1.50, 1.24, 0.92, 1.1),
         ((1.05, -0.52, 0.22), 0.88, 0.78, 0.62, 4.7),
         ((-0.98, 0.44, 0.26), 0.82, 0.92, 0.66, 8.3),
@@ -461,7 +468,6 @@ def build_snow_boulder() -> bpy.types.Object:
         uv_l = bm.loops.layers.uv.new("UVMap")
         for v in bm.verts:
             x, y, z = v.co.x, v.co.y, v.co.z
-            # Angular faceted granite ridge noise (NOT a smooth blob!)
             crag = (
                 1.0
                 + 0.20 * (1.0 - 2.0 * abs(math.sin(x * 2.4 + y * 1.9 + seed)))
@@ -477,25 +483,24 @@ def build_snow_boulder() -> bpy.types.Object:
         obj = _link(f"Boulder_Rock_{s_idx}", bm, mats["rock"], root, smooth=False)
         obj.location = off
 
-        # Thick sculpted snow pillow crowning each stone
         _make_snow_pillow(
             f"Boulder_Snow_{s_idx}",
-            sx * 0.96,
-            sy * 0.94,
+            sx * 0.98,
+            sy * 0.96,
             sz * 0.42,
             mats["snow"],
             root,
-            (ox, oy, oz + sz * 0.68),
+            (ox, oy, oz + sz * 0.66),
             seed=seed * 2.7,
             subdiv=2,
         )
 
-    # Delicate glossy icicles hanging off the main granite snow lip
+    # Visible glossy glacial icicles hanging clearly off the snow overhang lip
     icicles = [
-        ((0.45, -1.08, 0.78), 0.42, 0.045),
-        ((0.68, -0.96, 0.72), 0.30, 0.036),
-        ((-0.38, -1.02, 0.74), 0.36, 0.040),
-        ((-0.18, -1.10, 0.76), 0.26, 0.032),
+        ((0.45, 1.38, 0.98), 0.52, 0.055),
+        ((0.72, 1.24, 0.92), 0.36, 0.042),
+        ((-0.38, 1.34, 0.96), 0.46, 0.050),
+        ((-0.14, 1.42, 0.98), 0.32, 0.040),
     ]
     for idx, (loc, h, r) in enumerate(icicles):
         _make_icicle(f"Boulder_Icicle_{idx}", h, r, mats["ice"], root, loc)
