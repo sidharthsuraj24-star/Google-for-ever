@@ -39,7 +39,7 @@ const WEATHER_MODES = [
     hemiGround: 0x264d82,
     hemiIntensity: 0.80,
     headlightIntensity: 0.0,
-    flareOpacity: 0.16,
+    flareOpacity: 0.03,
     snowOpacity: 0.56,
     snowSize: 0.28,
     snowCountSpeed: 0.78,
@@ -261,6 +261,141 @@ const roadRough = loadTiledTex('./textures/snow/asphalt_snow_rough.webp', 1, 1, 
 
 const rockDiff = loadTiledTex('./textures/snow/rock_diff.webp', 6, 3, true);
 const rockNor = loadTiledTex('./textures/snow/rock_nor.webp', 6, 3, false);
+const barkDiff = loadTiledTex('./textures/snow/bark_diff.webp', 2, 2, true);
+const barkNor = loadTiledTex('./textures/snow/bark_nor.webp', 2, 2, false);
+
+// Crisp procedural detail textures (wood grain, slate shingles, 2x2 carbon weave, cabin windows, banner, frosted grass)
+function makeProceduralCedarTex() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#6f4e37'; ctx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y++) {
+    const wave = Math.sin(y * 0.14) * 14 + Math.sin(y * 0.55) * 6;
+    const tone = Math.round(92 + wave + ((y * 37) % 13) - 6);
+    ctx.fillStyle = `rgb(${tone + 18}, ${Math.round(tone * 0.72)}, ${Math.round(tone * 0.48)})`;
+    ctx.fillRect(0, y, 256, 1);
+  }
+  for (let s = 0; s < 4; s++) {
+    const sy = s * 64;
+    ctx.fillStyle = 'rgba(28,18,12,0.58)'; ctx.fillRect(0, sy, 256, 3);
+    ctx.fillStyle = 'rgba(185,155,125,0.22)'; ctx.fillRect(0, sy + 3, 256, 2);
+  }
+  for (let k = 0; k < 5; k++) {
+    const kx = (k * 53 + 29) % 230, ky = (k * 71 + 18) % 240;
+    const g = ctx.createRadialGradient(kx, ky, 1, kx, ky, 10);
+    g.addColorStop(0, 'rgba(38,24,14,0.65)'); g.addColorStop(1, 'rgba(38,24,14,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(kx, ky, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  for (let f = 0; f < 420; f++) {
+    const fx = (f * 97) % 256, fy = (f * 43) % 256;
+    ctx.fillStyle = f % 2 === 0 ? 'rgba(32,20,12,0.18)' : 'rgba(215,190,165,0.10)';
+    ctx.fillRect(fx, fy, 12 + (f % 18), 1);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+  return t;
+}
+function makeShingleTex() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#252930'; ctx.fillRect(0, 0, 256, 256);
+  for (let row = 0; row < 8; row++) {
+    const y = row * 32, off = (row % 2) * 16;
+    for (let col = -1; col < 9; col++) {
+      const x = col * 32 + off;
+      const v = 34 + ((row * 17 + col * 29) & 15);
+      ctx.fillStyle = `rgb(${v + 4}, ${v + 8}, ${v + 14})`;
+      ctx.fillRect(x + 1, y + 1, 30, 30);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x, y + 29, 32, 3);
+      ctx.fillStyle = 'rgba(180,200,225,0.12)'; ctx.fillRect(x + 1, y + 1, 30, 2);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+  return t;
+}
+function makeCarbonWeaveTex() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0e1116'; ctx.fillRect(0, 0, 64, 64);
+  for (let y = 0; y < 64; y += 4) {
+    for (let x = 0; x < 64; x += 4) {
+      const diag = ((x + y) / 4) % 2 === 0;
+      ctx.fillStyle = diag ? '#222833' : '#10141b';
+      ctx.fillRect(x, y, 3, 3);
+      if (diag) { ctx.fillStyle = '#333d4c'; ctx.fillRect(x, y, 2, 1); }
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 10); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+  return t;
+}
+function makeCabinWindowTex() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 18, 128, 128, 140);
+  g.addColorStop(0.0, '#fff4cf'); g.addColorStop(0.45, '#ffca72'); g.addColorStop(0.85, '#b8682c'); g.addColorStop(1.0, '#5a3016');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+  // Subtle frost crystals creeping into pane corners
+  for (let i = 0; i < 4; i++) {
+    const cx = i % 2 === 0 ? 0 : 256, cy = i < 2 ? 0 : 256;
+    const fg = ctx.createRadialGradient(cx, cy, 4, cx, cy, 62);
+    fg.addColorStop(0, 'rgba(218,236,255,0.55)'); fg.addColorStop(1, 'rgba(218,236,255,0)');
+    ctx.fillStyle = fg; ctx.fillRect(0, 0, 256, 256);
+  }
+  // Dark wooden cross-mullions & frame
+  ctx.fillStyle = '#2d1c12';
+  ctx.fillRect(0, 0, 256, 16); ctx.fillRect(0, 240, 256, 16);
+  ctx.fillRect(0, 0, 16, 256); ctx.fillRect(240, 0, 16, 256);
+  ctx.fillRect(122, 0, 12, 256); ctx.fillRect(0, 122, 256, 12);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+  return t;
+}
+function makeGantryBannerTex() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1b2636'; ctx.fillRect(0, 0, 512, 128);
+  ctx.fillStyle = '#d93829'; ctx.fillRect(0, 0, 512, 10); ctx.fillRect(0, 118, 512, 10);
+  ctx.strokeStyle = 'rgba(232,241,251,0.38)'; ctx.lineWidth = 3; ctx.strokeRect(10, 18, 492, 92);
+  ctx.fillStyle = '#f2f7fd'; ctx.font = 'bold 42px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('CANADA SNOW', 256, 54);
+  ctx.fillStyle = '#88d4f6'; ctx.font = 'bold 18px sans-serif';
+  ctx.fillText('BANFF ALPINE PASS  ·  ELEV. 2,140 M', 256, 90);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+  return t;
+}
+function makeFrostedGrassTex() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d'); ctx.clearRect(0, 0, 128, 128);
+  for (let i = 0; i < 19; i++) {
+    const bx = 26 + Math.random() * 76;
+    const h = 42 + Math.random() * 68;
+    const lean = (bx - 64) * 0.55 + (Math.random() - 0.5) * 18;
+    const grad = ctx.createLinearGradient(bx, 124, bx + lean, 124 - h);
+    grad.addColorStop(0.0, 'rgba(72, 56, 40, 0.92)');
+    grad.addColorStop(0.55, 'rgba(136, 114, 86, 0.88)');
+    grad.addColorStop(0.84, 'rgba(220, 232, 246, 0.95)');
+    grad.addColorStop(1.0, 'rgba(244, 250, 255, 0.85)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 2.4 + Math.random() * 1.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(bx, 124);
+    ctx.quadraticCurveTo(bx + lean * 0.35, 124 - h * 0.55, bx + lean, 124 - h);
+    ctx.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+  return t;
+}
+const cedarTex = makeProceduralCedarTex();
+const shingleTex = makeShingleTex();
+const carbonWeaveTex = makeCarbonWeaveTex();
+const cabinWinTex = makeCabinWindowTex();
+const gantryBannerTex = makeGantryBannerTex();
+const frostedGrassTex = makeFrostedGrassTex();
 
 // Poly Haven CC0 real 360° snow-mountain HDRI for razor-sharp car paint & black-ice reflections
 let hdriEnvTex = null;
@@ -1340,12 +1475,27 @@ gltfLoader.load(
           } else if (mname.includes('PearlWhite')) {
             m.color.setHex(0xf5f8fc);
             m.metalness = 0.24;
-            m.roughness = 0.14;
+            m.roughness = 0.15;
             m.envMapIntensity = 1.85;
+            // Subtle winter road-spray slush/frost grit dusting lower arches & rear bumper edge
+            m.customProgramCacheKey = () => 'gfe_car_frost_v1';
+            m.onBeforeCompile = (sh) => {
+              sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCarLP;');
+              sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCarLP = position;');
+              sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCarLP;');
+              sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+                float _sprayH = 1.0 - smoothstep(0.18, 0.56, vCarLP.y);
+                float _speck = fract(sin(dot(floor(vCarLP.xz * 42.0), vec2(12.9898, 78.233))) * 43758.5453);
+                float _grit = _sprayH * smoothstep(0.32, 0.85, _speck) * 0.28;
+                diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.65, 0.72), _grit);`);
+            };
           } else if (mname.includes('CarbonWeave')) {
-            m.color.setHex(0x10141a);
-            m.metalness = 0.46;
-            m.roughness = 0.22;
+            m.color.setHex(0xffffff);
+            m.map = carbonWeaveTex;
+            m.bumpMap = carbonWeaveTex;
+            m.bumpScale = 0.015;
+            m.metalness = 0.52;
+            m.roughness = 0.24;
             m.envMapIntensity = 1.55;
             patchAccumulationMaterial(m, 0.44);
           } else if (mname.includes('Gunmetal') || mname.includes('Bronze') || mname.includes('Exhaust')) {
@@ -1640,12 +1790,15 @@ function patchSnowMaterial(mat, useDeform = true, isTerrain = true) {
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(0.68, 0.83, 1.0), uSnowSkyTint * 1.16, 0.28), 0.34 * (1.0 - _skyLift * 0.40));
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.18, 0.36, 0.68), clamp(_dC * 0.95, 0.0, 0.95));
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.98, 0.99, 1.0), clamp(_gC * 0.56, 0.0, 0.56));
-      // Visible sugar-like ice-crystal micro-grains covering near-to-mid snow surfaces
-      float _grainFade = 1.0 - smoothstep(14.0, 42.0, _camDistC);
+      // Visible sugar-like ice-crystal micro-grains + subtle pine-needle / grit flecks near shoulders
+      float _grainFade = 1.0 - smoothstep(14.0, 46.0, _camDistC);
       float _grA = gfeHash21(floor(vSnowWPos.xz * 38.0));
       float _grB = gfeHash21(floor(vSnowWPos.xz * 78.0 + vec2(11.3, -4.7)));
-      float _grain = ((_grA * 0.55 + _grB * 0.45) - 0.5) * 0.11 * _grainFade;
-      diffuseColor.rgb += vec3(_grain * 0.85, _grain * 0.96, _grain * 1.15);`
+      float _grain = ((_grA * 0.55 + _grB * 0.45) - 0.5) * 0.13 * _grainFade;
+      diffuseColor.rgb += vec3(_grain * 0.85, _grain * 0.96, _grain * 1.15);
+      float _speckN = gfeHash21(floor(vSnowWPos.xz * 19.0 + vec2(-5.2, 8.1)));
+      float _fleck = step(0.986, _speckN) * _grainFade * (1.0 - _dC * 0.7);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.30, 0.27), _fleck * 0.45);`
     );
 
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -1656,8 +1809,11 @@ function patchSnowMaterial(mat, useDeform = true, isTerrain = true) {
       float _mFade = 1.0 - smoothstep(45.0, 175.0, _camDist) * 0.55;
       float _mx = cos(vSnowWPos.x * 0.095 + sin(vSnowWPos.z * 0.065) * 1.5) * 0.14 * _mFade;
       float _mz = sin(vSnowWPos.z * 0.088 + cos(vSnowWPos.x * 0.072) * 1.3) * 0.12 * _mFade;
-      vec3 _pert = vec3(_mx + (_dR - _dC) * 6.2, 0.0, _mz + (_dU - _dC) * 6.2);
-      normal = normalize(normal + mat3(viewMatrix) * _pert * 0.42);`
+      float _microFade = 1.0 - smoothstep(18.0, 58.0, _camDist);
+      float _cx = cos(vSnowWPos.x * 1.45 + sin(vSnowWPos.z * 1.12) * 1.1) * 0.08 * _microFade;
+      float _cz = sin(vSnowWPos.z * 1.38 + cos(vSnowWPos.x * 1.18) * 1.1) * 0.08 * _microFade;
+      vec3 _pert = vec3(_mx + _cx + (_dR - _dC) * 6.2, 0.0, _mz + _cz + (_dU - _dC) * 6.2);
+      normal = normalize(normal + mat3(viewMatrix) * _pert * 0.44);`
     );
 
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -1706,30 +1862,37 @@ function patchAccumulationMaterial(mat, strength = 1.0, isRockies = false) {
       vAccWPos = _awp.xyz;
       vAccWNorm = normalize(mat3(modelMatrix) * objectNormal);`
     );
+    if (isRockies) {
+      shader.uniforms.uRockTex = { value: rockDiff };
+    }
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <common>',
       `#include <common>
       varying vec3 vAccWPos;
       varying vec3 vAccWNorm;
-      uniform float uSnowAccum;`
+      uniform float uSnowAccum;
+      ${isRockies ? 'uniform sampler2D uRockTex;' : ''}`
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
       isRockies
         ? `#include <color_fragment>
       float _upDot = vAccWNorm.y;
-      // Sedimentary Banff Rockies diagonal strata + vertical couloir ribs carved into cliff faces
+      vec3 _tw = pow(abs(vAccWNorm), vec3(3.0));
+      _tw /= max(_tw.x + _tw.y + _tw.z, 0.001);
+      vec3 _rX = texture2D(uRockTex, vAccWPos.zy * 0.022).rgb;
+      vec3 _rY = texture2D(uRockTex, vAccWPos.xz * 0.022).rgb;
+      vec3 _rZ = texture2D(uRockTex, vAccWPos.xy * 0.022).rgb;
+      vec3 _rockSample = _rX * _tw.x + _rY * _tw.y + _rZ * _tw.z;
       float _warp = sin(vAccWPos.x * 0.028 + vAccWPos.z * 0.024) * 5.2;
-      float _strata = sin((vAccWPos.y + _warp) * 0.32) * 0.5 + 0.5;
+      float _strata = sin((vAccWPos.y + _warp) * 0.34) * 0.5 + 0.5;
       float _ribs = sin(vAccWPos.x * 0.085 - vAccWPos.z * 0.065 + sin(vAccWPos.y * 0.09) * 1.8) * 0.5 + 0.5;
       float _crag = sin(vAccWPos.x * 0.16 + vAccWPos.y * 0.18) * cos(vAccWPos.z * 0.14 - vAccWPos.y * 0.15);
-      vec3 _darkSlate = vec3(0.14, 0.19, 0.28);
-      vec3 _coolRock = vec3(0.31, 0.38, 0.48);
-      vec3 _granite = mix(_darkSlate, _coolRock, _strata * 0.55 + _ribs * 0.30 + (_crag * 0.5 + 0.5) * 0.15);
-      // Snow sticks to flatter ledges, ridges & couloir gullies; steep faces stay rugged granite!
-      float _snowNoise = (_ribs - 0.42) * 0.18 + (_strata - 0.5) * 0.10 + _crag * 0.09;
+      vec3 _rockC = clamp((_rockSample - 0.5) * 1.85 + 0.46, 0.08, 0.95);
+      vec3 _granite = mix(vec3(0.09, 0.13, 0.21), _rockC * vec3(0.68, 0.78, 0.94), 0.76) * (0.58 + 0.48 * _strata + 0.26 * _ribs);
+      float _snowNoise = (_ribs - 0.42) * 0.18 + (_strata - 0.5) * 0.11 + _crag * 0.10 + (_rockSample.r - 0.5) * 0.16;
       float _ridgeCap = smoothstep(55.0, 118.0, vAccWPos.y) * 0.14;
-      float _accMask = smoothstep(0.68, 0.89, _upDot + _snowNoise + _ridgeCap) * clamp(uSnowAccum * ${strength.toFixed(2)}, 0.0, 1.0);
+      float _accMask = smoothstep(0.66, 0.88, _upDot + _snowNoise + _ridgeCap) * clamp(uSnowAccum * ${strength.toFixed(2)}, 0.0, 1.0);
       diffuseColor.rgb = mix(_granite, vec3(0.90, 0.94, 0.99), _accMask);`
         : `#include <color_fragment>
       float _upDot = vAccWNorm.y;
@@ -1737,6 +1900,15 @@ function patchAccumulationMaterial(mat, strength = 1.0, isRockies = false) {
       float _accMask = smoothstep(0.46, 0.80, _upDot + _patchN) * clamp(uSnowAccum * ${strength.toFixed(2)}, 0.0, 1.0);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.92, 0.99), _accMask);`
     );
+    if (isRockies) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        float _rcx = cos(vAccWPos.x * 0.34 + vAccWPos.y * 0.22) * 0.32;
+        float _rcz = sin(vAccWPos.z * 0.31 - vAccWPos.y * 0.26) * 0.32;
+        normal = normalize(normal + mat3(viewMatrix) * vec3(_rcx, 0.0, _rcz) * (1.0 - smoothstep(0.75, 0.95, vAccWNorm.y)));`
+      );
+    }
   };
 }
 
@@ -1798,21 +1970,41 @@ function applyBlenderMap(root) {
       const mat = new THREE.MeshStandardMaterial({
         map: roadDiff,
         normalMap: roadNor,
-        normalScale: new THREE.Vector2(1.10, 1.10),
+        normalScale: new THREE.Vector2(1.48, 1.48),
         roughnessMap: roadRough,
-        roughness: 0.62,
-        metalness: 0.04,
-        envMapIntensity: 0.56,
-        color: 0x3b4452,
+        roughness: 0.58,
+        metalness: 0.05,
+        envMapIntensity: 0.68,
+        color: 0x3a4350,
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -2,
       });
+      mat.customProgramCacheKey = () => 'gfe_road_wear_v1';
+      mat.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRoadUv;\nvarying vec3 vRoadWP;');
+        sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoadUv = uv;\nvRoadWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRoadUv;\nvarying vec3 vRoadWP;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+          float _edge = abs(vRoadUv.x - 0.5) * 2.0;
+          float _nDrift = sin(vRoadWP.x * 0.24 + vRoadWP.z * 0.19) * 0.08 + sin(vRoadWP.z * 0.65 - vRoadWP.x * 0.52) * 0.04;
+          // Darker worn tire-track ruts running along both lanes
+          float _rutL = exp(-pow((vRoadUv.x - 0.30) / 0.085, 2.0));
+          float _rutR = exp(-pow((vRoadUv.x - 0.70) / 0.085, 2.0));
+          diffuseColor.rgb *= (1.0 - (_rutL + _rutR) * 0.22);
+          // Frosty road-salt dusting down center & feathered snow encroaching across outer white lines
+          float _salt = exp(-pow((vRoadUv.x - 0.5) / 0.09, 2.0)) * smoothstep(0.35, 0.78, sin(vRoadWP.x * 0.42 + vRoadWP.z * 0.38) * 0.5 + 0.5) * 0.22;
+          float _edgeSnow = smoothstep(0.76, 1.00, _edge + _nDrift) * 0.78;
+          // Subtle dark tar-seal crack seams meandering across cold tarmac
+          float _crack = 1.0 - smoothstep(0.0, 0.032, abs(sin(vRoadWP.x * 0.16 + sin(vRoadWP.z * 0.27) * 2.6)));
+          diffuseColor.rgb *= (1.0 - _crack * 0.18);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.90, 0.97), clamp(_salt + _edgeSnow, 0.0, 0.85));`);
+      };
       n.material = mat;
     } else if (isRockies) {
       const mat = new THREE.MeshStandardMaterial({
         vertexColors: Boolean(n.geometry.attributes.color),
-        roughness: 0.88,
+        roughness: 0.90,
         metalness: 0.02,
         envMapIntensity: 0.08,
         side: THREE.DoubleSide,
@@ -1820,15 +2012,73 @@ function applyBlenderMap(root) {
       patchAccumulationMaterial(mat, 1.08, true);
       n.material = mat;
     } else if (isLamp) {
-      n.geometry.computeBoundingBox(); const _lc = new THREE.Vector3(); n.geometry.boundingBox.getCenter(_lc); addLampHalo(n, _lc.x, _lc.y, _lc.z, nm.includes('Win') ? 4.4 : 3.2, nm.includes('Win') ? 0xffcb86 : 0xeef6ff);
-    } else if (n.material) {
-      if ('envMapIntensity' in n.material) n.material.envMapIntensity = 0.12;
-      if ((isLodge || isGantry) && !nm.includes('RoofSnow') && !nm.includes('Snow')) {
-        if (n.material.color && (nm.includes('Wall') || nm.includes('Post') || nm.includes('Beam') || nm.includes('Brace'))) {
-          n.material.color.multiplyScalar(0.92);
-        }
-        patchAccumulationMaterial(n.material, 0.92);
+      if (nm.includes('Win')) {
+        n.material = new THREE.MeshStandardMaterial({
+          map: cabinWinTex,
+          emissiveMap: cabinWinTex,
+          emissive: new THREE.Color(0xffdf8e),
+          emissiveIntensity: 2.9,
+          roughness: 0.14,
+          metalness: 0.08,
+        });
       }
+      n.geometry.computeBoundingBox(); const _lc = new THREE.Vector3(); n.geometry.boundingBox.getCenter(_lc); addLampHalo(n, _lc.x, _lc.y, _lc.z, nm.includes('Win') ? 4.4 : 3.2, nm.includes('Win') ? 0xffcb86 : 0xeef6ff);
+    } else if (isLodge || isGantry) {
+      const isSnowPart = nm.includes('RoofSnow') || nm.includes('Snow');
+      if (isSnowPart) {
+        if (n.material && 'envMapIntensity' in n.material) n.material.envMapIntensity = 0.24;
+      } else if (nm.includes('Chimney') || nm.includes('Base')) {
+        const sm = new THREE.MeshStandardMaterial({ map: rockDiff, normalMap: rockNor, normalScale: new THREE.Vector2(1.6, 1.6), color: 0x9fa8b4, roughness: 0.88, metalness: 0.02, envMapIntensity: 0.10 });
+        sm.customProgramCacheKey = () => 'gfe_masonry_v1';
+        sm.onBeforeCompile = (sh) => {
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMsnWP;\nvarying vec3 vMsnWN;');
+          sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMsnWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvMsnWN = normalize(mat3(modelMatrix) * objectNormal);');
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMsnWP;\nvarying vec3 vMsnWN;');
+          sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+            float _row = floor(vMsnWP.y * 3.2);
+            float _col = (vMsnWP.x + vMsnWP.z) * 1.9 + mod(_row, 2.0) * 0.5;
+            float _mortar = smoothstep(0.06, 0.14, fract(vMsnWP.y * 3.2)) * smoothstep(0.05, 0.12, fract(_col));
+            float _sTint = 0.65 + 0.45 * fract(sin(dot(vec2(_row, floor(_col)), vec2(12.9898, 78.233))) * 43758.5453);
+            vec3 _stoneCol = mix(vec3(0.24, 0.27, 0.32), vec3(0.54, 0.56, 0.60) * _sTint, _mortar);
+            diffuseColor.rgb = mix(_stoneCol, vec3(0.88, 0.93, 0.99), smoothstep(0.52, 0.84, vMsnWN.y) * 0.88);`);
+        };
+        n.material = sm;
+      } else if (nm.includes('Roof')) {
+        const rm = new THREE.MeshStandardMaterial({ map: shingleTex, bumpMap: shingleTex, bumpScale: 0.04, roughness: 0.82, metalness: 0.04, envMapIntensity: 0.12 });
+        patchAccumulationMaterial(rm, 0.96);
+        n.material = rm;
+      } else if (nm.includes('Wall') || nm.includes('Post') || nm.includes('Beam') || nm.includes('Brace') || nm.includes('Deck') || nm.includes('Door')) {
+        const wm = new THREE.MeshStandardMaterial({
+          map: nm.includes('Post') ? barkDiff : cedarTex,
+          normalMap: barkNor,
+          normalScale: new THREE.Vector2(nm.includes('Post') ? 1.65 : 1.1, nm.includes('Post') ? 1.65 : 1.1),
+          color: nm.includes('Door') ? 0x7a4e32 : (nm.includes('Post') ? 0xba9576 : 0xd0ac8e),
+          roughness: 0.85,
+          metalness: 0.02,
+          envMapIntensity: 0.16,
+        });
+        if (nm.includes('Post')) {
+          wm.customProgramCacheKey = () => 'gfe_timber_post_v1';
+          wm.onBeforeCompile = (sh) => {
+            sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpWP;\nvarying vec3 vTpWN;');
+            sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTpWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTpWN = normalize(mat3(modelMatrix) * objectNormal);');
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpWP;\nvarying vec3 vTpWN;');
+            sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+              float _g = sin((vTpWP.x + vTpWP.z) * 26.0 + sin(vTpWP.y * 2.4) * 2.1) * 0.5 + 0.5;
+              float _plank = smoothstep(0.05, 0.12, fract(vTpWP.y * 0.85));
+              vec3 _bark = mix(vec3(0.24, 0.15, 0.09), vec3(0.48, 0.33, 0.21), _g * 0.72 + 0.18) * (0.72 + 0.28 * _plank);
+              diffuseColor.rgb = mix(_bark, vec3(0.88, 0.93, 0.99), smoothstep(0.55, 0.85, vTpWN.y) * 0.85);`);
+          };
+        } else {
+          patchAccumulationMaterial(wm, 0.92);
+        }
+        n.material = wm;
+      } else if (n.material && 'envMapIntensity' in n.material) {
+        n.material.envMapIntensity = 0.12;
+        patchAccumulationMaterial(n.material, 0.90);
+      }
+    } else if (n.material && 'envMapIntensity' in n.material) {
+      n.material.envMapIntensity = 0.12;
     }
   });
 
@@ -1875,8 +2125,147 @@ function applyBlenderMap(root) {
     scene.add(driftGroup);
   }
 
+  // Trailhead Banff Alpine Pass wooden signboard tucked cleanly beside the Lodge (never blocks sun, halo or SCORE HUD!)
+  const sSign = ROAD_SAMPLES[6];
+  if (sSign) {
+    const sx = sSign.x - sSign.tz * (ROAD_HALF_WIDTH + 3.8);
+    const sz = sSign.z + sSign.tx * (ROAD_HALF_WIDTH + 3.8);
+    const sy = sampleWorld(sx, sz).height;
+    const signGrp = new THREE.Group();
+    const postMatS = new THREE.MeshStandardMaterial({ map: cedarTex, normalMap: barkNor, color: 0x8f6b4f, roughness: 0.88 });
+    for (const off of [-1.45, 1.45]) {
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.8, 0.18), postMatS);
+      sp.position.set(off, 1.35, 0);
+      sp.castShadow = true;
+      signGrp.add(sp);
+    }
+    const board = new THREE.Mesh(
+      new THREE.BoxGeometry(3.45, 0.96, 0.14),
+      new THREE.MeshStandardMaterial({ map: gantryBannerTex, roughness: 0.58, metalness: 0.08 })
+    );
+    board.position.set(0, 2.15, 0);
+    board.castShadow = true;
+    signGrp.add(board);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(3.65, 0.12, 0.26), new THREE.MeshStandardMaterial({ color: 0xeef5fc, roughness: 0.72 }));
+    cap.position.set(0, 2.68, 0);
+    signGrp.add(cap);
+    signGrp.position.set(sx, sy, sz);
+    signGrp.rotation.y = Math.atan2(-sSign.tx, -sSign.tz) + 0.28;
+    scene.add(signGrp);
+  }
+  // Upper-beam bolted iron gusset brackets (no protruding bottom snow-edge plates)
+  const gBeam = root.getObjectByName('Gantry_Beam');
+  if (gBeam) {
+    const gb = new THREE.Box3().setFromObject(gBeam);
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x20262f, metalness: 0.78, roughness: 0.42 });
+    ['Gantry_Post_1', 'Gantry_Post_-1'].forEach((pn) => {
+      const po = root.getObjectByName(pn);
+      if (!po) return;
+      const pb = new THREE.Box3().setFromObject(po);
+      const pc = new THREE.Vector3(); pb.getCenter(pc);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(pb.max.x - pb.min.x + 0.06, 0.26, pb.max.z - pb.min.z + 0.06), ironMat);
+      band.position.set(pc.x, gb.min.y + 0.14, pc.z);
+      scene.add(band);
+    });
+  }
+
+  // Timber Lodge chimney smoke plume anchor
+  const chim = root.getObjectByName('Lodge_Chimney');
+  if (chim) {
+    const cb = new THREE.Box3().setFromObject(chim);
+    window._chimneyTop = new THREE.Vector3((cb.min.x + cb.max.x) * 0.5, cb.max.y + 0.35, (cb.min.z + cb.max.z) * 0.5);
+  }
+
+  // Extra roadside detail: weathered cedar post-and-rail guardrails + frosted grass tufts + snow-depth poles
+  const railPostMats = [], railBeamMats = [], poleMats = [], grassMats = [];
+  const pDum = new THREE.Object3D();
+  for (let i = 0; i < ROAD_SAMPLES.length; i += 2) {
+    const s = ROAD_SAMPLES[i];
+    const rx = s.tz, rz = -s.tx;
+    const yaw = Math.atan2(s.tx, s.tz);
+    // Frosted dry-grass tufts poking organically through snowbank edges along both shoulders
+    for (const side of [-1, 1]) {
+      const gx = s.x + rx * side * (ROAD_HALF_WIDTH + 2.85 + ((i * 3) % 5) * 0.45);
+      const gz = s.z + rz * side * (ROAD_HALF_WIDTH + 2.85 + ((i * 3) % 5) * 0.45);
+      const gw = sampleWorld(gx, gz);
+      if (gw.lake > 0.26) continue;
+      pDum.position.set(gx, gw.height + 0.52, gz);
+      pDum.rotation.set(0, yaw + (i % 7) * 0.65, 0);
+      const gs = 0.95 + ((i * 5) % 4) * 0.22;
+      pDum.scale.set(gs, gs * 0.9, gs);
+      pDum.updateMatrix();
+      grassMats.push(pDum.matrix.clone());
+    }
+    // Tall red/white fiberglass snow-depth guide poles every 10 samples
+    if (i % 10 === 4) {
+      for (const side of [-1, 1]) {
+        const px = s.x + rx * side * (ROAD_HALF_WIDTH + 1.32);
+        const pz = s.z + rz * side * (ROAD_HALF_WIDTH + 1.32);
+        const pw = sampleWorld(px, pz);
+        if (pw.lake > 0.45 && side < 0) continue;
+        pDum.position.set(px, pw.height + 0.92, pz);
+        pDum.rotation.set(0, yaw, 0);
+        pDum.scale.set(1, 1, 1);
+        pDum.updateMatrix();
+        poleMats.push(pDum.matrix.clone());
+      }
+    }
+    // Scenic timber guardrails along the mountain bend near Lodge
+    if (i >= 14 && i <= 42 && i % 2 === 0) {
+      const side = 1;
+      const fx = s.x + rx * side * (ROAD_HALF_WIDTH + 1.75);
+      const fz = s.z + rz * side * (ROAD_HALF_WIDTH + 1.75);
+      const fw = sampleWorld(fx, fz);
+      if (fw.lake < 0.25) {
+        pDum.position.set(fx, fw.height + 0.42, fz);
+        pDum.rotation.set(0, yaw, 0);
+        pDum.scale.set(1, 1, 1);
+        pDum.updateMatrix();
+        railPostMats.push(pDum.matrix.clone());
+        if (i < 42) {
+          const ns = ROAD_SAMPLES[Math.min(i + 2, ROAD_SAMPLES.length - 1)];
+          const nfx = ns.x + ns.tz * side * (ROAD_HALF_WIDTH + 1.75);
+          const nfz = ns.z - ns.tx * side * (ROAD_HALF_WIDTH + 1.75);
+          const nfw = sampleWorld(nfx, nfz);
+          const dx = nfx - fx, dy = nfw.height - fw.height, dz = nfz - fz;
+          const len = Math.hypot(dx, dz);
+          pDum.position.set((fx + nfx) * 0.5, (fw.height + nfw.height) * 0.5 + 0.68, (fz + nfz) * 0.5);
+          pDum.rotation.set(-Math.atan2(dy, len), Math.atan2(dx, dz), 0);
+          pDum.scale.set(1, 1, len + 0.16);
+          pDum.updateMatrix();
+          railBeamMats.push(pDum.matrix.clone());
+        }
+      }
+    }
+  }
+  const railMat = new THREE.MeshStandardMaterial({ map: cedarTex, normalMap: barkNor, normalScale: new THREE.Vector2(1.1, 1.1), color: 0xb69578, roughness: 0.88, envMapIntensity: 0.12 });
+  patchAccumulationMaterial(railMat, 0.96);
+  if (railPostMats.length) {
+    const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.18, 1.05, 0.18), railMat, railPostMats.length);
+    railPostMats.forEach((m, k) => inst.setMatrixAt(k, m));
+    inst.instanceMatrix.needsUpdate = true; inst.castShadow = true; inst.receiveShadow = true; scene.add(inst);
+  }
+  if (railBeamMats.length) {
+    const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.18, 1), railMat, railBeamMats.length);
+    railBeamMats.forEach((m, k) => inst.setMatrixAt(k, m));
+    inst.instanceMatrix.needsUpdate = true; inst.castShadow = true; inst.receiveShadow = true; scene.add(inst);
+  }
+  if (poleMats.length) {
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0xe64833, emissive: 0x3b0c06, emissiveIntensity: 0.35, roughness: 0.42 });
+    const inst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.032, 0.032, 1.95, 6), poleMat, poleMats.length);
+    poleMats.forEach((m, k) => inst.setMatrixAt(k, m));
+    inst.instanceMatrix.needsUpdate = true; scene.add(inst);
+  }
+  if (grassMats.length) {
+    const gMat = new THREE.MeshBasicMaterial({ map: frostedGrassTex, alphaTest: 0.18, side: THREE.DoubleSide });
+    const gGeo = new THREE.PlaneGeometry(0.88, 0.80);
+    const inst = new THREE.InstancedMesh(gGeo, gMat, grassMats.length);
+    grassMats.forEach((m, k) => inst.setMatrixAt(k, m));
+    inst.instanceMatrix.needsUpdate = true; scene.add(inst);
+  }
+
   scene.add(root);
-  assetStatus.textContent = 'Canada Snow Ready · Blender 5.2 + Photo Forest';
+  assetStatus.textContent = 'Canada Snow Ready · Blender 5.2 + Full PBR Detail';
   setTimeout(() => assetStatus.classList.add('is-ready'), 3200);
 }
 
@@ -2070,6 +2459,15 @@ const spinInst = new THREE.InstancedMesh(spinRibbonGeo, spinMat, SPINDRIFT_COUNT
 spinInst.frustumCulled = false;
 const spinDummy = new THREE.Object3D();
 scene.add(spinInst);
+
+// Cozy rising woodsmoke puffs from the Timber Lodge stone chimney
+const SMOKE_COUNT = 26;
+const smokePos = new Float32Array(SMOKE_COUNT * 3);
+const smokeAge = Float32Array.from({ length: SMOKE_COUNT }, (_, i) => i / SMOKE_COUNT);
+const smokeGeo = new THREE.BufferGeometry();
+smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos, 3));
+const smokeMat = new THREE.PointsMaterial({ color: 0xe6edf6, map: softParticleTex, size: 3.1, transparent: true, opacity: 0.30, depthWrite: false });
+scene.add(new THREE.Points(smokeGeo, smokeMat));
 
 // Diagnostic error ring buffer & Q/q screenshot recorder (works even inside sandboxed iframes!)
 const errorLog = [];
@@ -2845,6 +3243,21 @@ function animate(now) {
     spinInst.setMatrixAt(i, spinDummy.matrix);
   }
   spinInst.instanceMatrix.needsUpdate = true;
+
+  // Drift gentle woodsmoke puffs upward & downwind from the Lodge chimney
+  const chAnchor = window._chimneyTop;
+  if (chAnchor) {
+    const sArr = smokeGeo.attributes.position.array;
+    for (let i = 0; i < SMOKE_COUNT; i++) {
+      smokeAge[i] = (smokeAge[i] + dt * 0.14) % 1.0;
+      const a = smokeAge[i];
+      sArr[i * 3] = chAnchor.x + a * (1.8 + wMode.spindriftSpeed * 0.42) + Math.sin(snowShaderUniforms.uSnowTime.value * 0.9 + i) * a * 0.85;
+      sArr[i * 3 + 1] = chAnchor.y + a * 11.5;
+      sArr[i * 3 + 2] = chAnchor.z + a * (0.9 + wMode.spindriftSpeed * 0.22);
+    }
+    smokeGeo.attributes.position.needsUpdate = true;
+    smokeMat.color.setHex(wMode.id === 'sunset' ? 0xf2d9ce : (wMode.id === 'moonlight' ? 0x6f87aa : 0xe8eff8));
+  }
 
   updateCamera(dt);
 
