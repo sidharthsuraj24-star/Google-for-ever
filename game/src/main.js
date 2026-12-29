@@ -27,35 +27,35 @@ const WEATHER_MODES = [
     label: 'NOON',
     useHdriBg: false,
     envIntensity: 1.15,
-    skyTop: 0x1552a3,
-    skyMid: 0x5c9de0,
-    skyBottom: 0xe3f0fb,
-    fogColor: 0xd2e4f5,
-    fogDensity: 0.00145,
-    sunColor: 0xfff2d2,
-    sunIntensity: 3.45,
-    sunPos: [152, 74, -48],
-    hemiSky: 0x6ea8f0,
-    hemiGround: 0x264d82,
-    hemiIntensity: 0.80,
+    skyTop: 0x4c82c7,
+    skyMid: 0x90b6e2,
+    skyBottom: 0xdde9f6,
+    fogColor: 0xd6e5f5,
+    fogDensity: 0.00118,
+    sunColor: 0xfff6e8,
+    sunIntensity: 3.75,
+    sunPos: [82, 62, 148],
+    hemiSky: 0x4c82db,
+    hemiGround: 0x1e4792,
+    hemiIntensity: 0.72,
     headlightIntensity: 0.0,
-    flareOpacity: 0.03,
-    snowOpacity: 0.56,
-    snowSize: 0.28,
-    snowCountSpeed: 0.78,
-    exposure: 0.94,
-    cloudTint: 0xfbfdff,
-    sssColor: 0x8be4ff,
-    sssStrength: 0.78,
-    glintStrength: 1.85,
-    haloStrength: 0.72,
+    flareOpacity: 0.0,
+    snowOpacity: 0.42,
+    snowSize: 0.24,
+    snowCountSpeed: 0.72,
+    exposure: 0.96,
+    cloudTint: 0xfafcff,
+    sssColor: 0x82dcff,
+    sssStrength: 0.82,
+    glintStrength: 2.35,
+    haloStrength: 0.42,
     haloTint: 0xfff7ec,
     starStrength: 0.0,
     spindriftOpacity: 0.34,
     spindriftSpeed: 7.5,
     refillRate: 0.022,
     powderTint: 0xf6faff,
-    lampHaloOpacity: 0.24,
+    lampHaloOpacity: 0.0,
     kitTint: 0xf6faff,
     snowAccum: 0.85,
   },
@@ -495,7 +495,7 @@ const skyMat = new THREE.ShaderMaterial({
         float c = fbm(cuv + vec2(1.7, -0.8));
         float streaks = fbm(cuv * vec2(0.65, 2.2) + vec2(c * 1.4, 0.3));
         float cloud = smoothstep(0.50, 0.80, streaks) * smoothstep(0.03, 0.22, d.y) * (1.0 - smoothstep(0.65, 1.0, d.y) * 0.45);
-        col = mix(col, cloudTint, cloud * 0.36);
+        col = mix(col, cloudTint, cloud * 0.22);
       }
 
       // Solar / lunar disc + smooth Mie glow + delicate prismatic 22° ice halo & sundogs
@@ -533,15 +533,15 @@ scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight(0xfff0d4, 3.15);
 sunLight.position.set(165, 68, 92);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(1024, 1024);
-sunLight.shadow.camera.near = 10;
-sunLight.shadow.camera.far = 240;
-const sBound = 32;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 12;
+sunLight.shadow.camera.far = 230;
+const sBound = 28;
 sunLight.shadow.camera.left = -sBound;
 sunLight.shadow.camera.right = sBound;
 sunLight.shadow.camera.top = sBound;
 sunLight.shadow.camera.bottom = -sBound;
-sunLight.shadow.radius = 5.5;
+sunLight.shadow.radius = 3.0;
 sunLight.shadow.bias = -0.00045;
 sunLight.shadow.normalBias = 0.035;
 scene.add(sunLight);
@@ -1405,6 +1405,8 @@ contactShadow.renderOrder = 3;
 carRoot.add(contactShadow);
 
 let wheels = { fl: null, fr: null, rl: null, rr: null };
+let chainMeshes = [];
+car.chainsOn = true;
 let tailMaterials = [];
 const headFlares = [];
 const tailFlares = [];
@@ -1458,14 +1460,23 @@ gltfLoader.load(
     const model = gltf.scene;
     model.rotation.y = Math.PI;
     tailMaterials = [];
+    chainMeshes = [];
     model.traverse((node) => {
       if (node.isMesh) {
         node.castShadow = true;
         node.receiveShadow = true;
+        if ((node.name || '').startsWith('Chains_')) {
+          node.visible = Boolean(car.chainsOn);
+          chainMeshes.push(node);
+        }
         const m = node.material;
         if (m) {
           const mname = m.name || '';
-          if (mname.includes('Taillight')) tailMaterials.push(m);
+          if (mname.includes('Taillight')) {
+            if (m.color) m.color.setHex(0xc80810);
+            if (m.emissive) m.emissive.setHex(0xd40812);
+            tailMaterials.push(m);
+          }
           if (mname.includes('Glass')) {
             m.transparent = true;
             m.opacity = 0.44;
@@ -1476,7 +1487,7 @@ gltfLoader.load(
             m.color.setHex(0xf5f8fc);
             m.metalness = 0.24;
             m.roughness = 0.15;
-            m.envMapIntensity = 1.85;
+            m.envMapIntensity = 2.15;
             // Subtle winter road-spray slush/frost grit dusting lower arches & rear bumper edge
             m.customProgramCacheKey = () => 'gfe_car_frost_v1';
             m.onBeforeCompile = (sh) => {
@@ -1888,12 +1899,12 @@ function patchAccumulationMaterial(mat, strength = 1.0, isRockies = false) {
       float _strata = sin((vAccWPos.y + _warp) * 0.34) * 0.5 + 0.5;
       float _ribs = sin(vAccWPos.x * 0.085 - vAccWPos.z * 0.065 + sin(vAccWPos.y * 0.09) * 1.8) * 0.5 + 0.5;
       float _crag = sin(vAccWPos.x * 0.16 + vAccWPos.y * 0.18) * cos(vAccWPos.z * 0.14 - vAccWPos.y * 0.15);
-      vec3 _rockC = clamp((_rockSample - 0.5) * 1.85 + 0.46, 0.08, 0.95);
-      vec3 _granite = mix(vec3(0.09, 0.13, 0.21), _rockC * vec3(0.68, 0.78, 0.94), 0.76) * (0.58 + 0.48 * _strata + 0.26 * _ribs);
-      float _snowNoise = (_ribs - 0.42) * 0.18 + (_strata - 0.5) * 0.11 + _crag * 0.10 + (_rockSample.r - 0.5) * 0.16;
-      float _ridgeCap = smoothstep(55.0, 118.0, vAccWPos.y) * 0.14;
-      float _accMask = smoothstep(0.66, 0.88, _upDot + _snowNoise + _ridgeCap) * clamp(uSnowAccum * ${strength.toFixed(2)}, 0.0, 1.0);
-      diffuseColor.rgb = mix(_granite, vec3(0.90, 0.94, 0.99), _accMask);`
+      vec3 _rockC = clamp((_rockSample - 0.5) * 1.7 + 0.48, 0.12, 0.96);
+      vec3 _granite = mix(vec3(0.20, 0.30, 0.46), _rockC * vec3(0.72, 0.82, 0.96), 0.64) * (0.68 + 0.38 * _strata + 0.22 * _ribs);
+      float _snowNoise = (_ribs - 0.42) * 0.18 + (_strata - 0.5) * 0.11 + _crag * 0.10 + (_rockSample.r - 0.5) * 0.14;
+      float _ridgeCap = smoothstep(42.0, 108.0, vAccWPos.y) * 0.20;
+      float _accMask = smoothstep(0.56, 0.82, _upDot + _snowNoise + _ridgeCap) * clamp(uSnowAccum * ${strength.toFixed(2)}, 0.0, 1.0);
+      diffuseColor.rgb = mix(_granite, vec3(0.93, 0.96, 1.0), _accMask);`
         : `#include <color_fragment>
       float _upDot = vAccWNorm.y;
       float _patchN = (sin(vAccWPos.x * 0.23 + cos(vAccWPos.z * 0.19) * 1.7) * cos(vAccWPos.z * 0.21 - sin(vAccWPos.x * 0.17) * 1.4)) * 0.08 + 0.06;
@@ -1967,38 +1978,55 @@ function applyBlenderMap(root) {
       patchSnowMaterial(mat, true, isTerrain);
       n.material = mat;
     } else if (isRoad) {
+      // Sparkling crystalline packed-snow & blue-ice alpine rally road blending seamlessly into rounded snowbanks!
       const mat = new THREE.MeshStandardMaterial({
-        map: roadDiff,
+        map: snowDiff,
         normalMap: roadNor,
-        normalScale: new THREE.Vector2(1.48, 1.48),
+        normalScale: new THREE.Vector2(2.05, 2.05),
         roughnessMap: roadRough,
-        roughness: 0.58,
+        roughness: 0.62,
         metalness: 0.05,
-        envMapIntensity: 0.68,
-        color: 0x3a4350,
+        envMapIntensity: 0.42,
+        color: 0xc4d8f2,
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -2,
       });
-      mat.customProgramCacheKey = () => 'gfe_road_wear_v1';
+      mat.customProgramCacheKey = () => 'gfe_packed_snow_road_v2';
       mat.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, snowShaderUniforms);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRoadUv;\nvarying vec3 vRoadWP;');
         sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoadUv = uv;\nvRoadWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRoadUv;\nvarying vec3 vRoadWP;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+          varying vec2 vRoadUv;
+          varying vec3 vRoadWP;
+          uniform vec3 uSnowSunDir;
+          uniform vec3 uSnowSunCol;
+          uniform float uSnowGlintStr;
+          uniform float uSnowTime;
+          float rHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`);
         sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
           float _edge = abs(vRoadUv.x - 0.5) * 2.0;
-          float _nDrift = sin(vRoadWP.x * 0.24 + vRoadWP.z * 0.19) * 0.08 + sin(vRoadWP.z * 0.65 - vRoadWP.x * 0.52) * 0.04;
-          // Darker worn tire-track ruts running along both lanes
-          float _rutL = exp(-pow((vRoadUv.x - 0.30) / 0.085, 2.0));
-          float _rutR = exp(-pow((vRoadUv.x - 0.70) / 0.085, 2.0));
-          diffuseColor.rgb *= (1.0 - (_rutL + _rutR) * 0.22);
-          // Frosty road-salt dusting down center & feathered snow encroaching across outer white lines
-          float _salt = exp(-pow((vRoadUv.x - 0.5) / 0.09, 2.0)) * smoothstep(0.35, 0.78, sin(vRoadWP.x * 0.42 + vRoadWP.z * 0.38) * 0.5 + 0.5) * 0.22;
-          float _edgeSnow = smoothstep(0.76, 1.00, _edge + _nDrift) * 0.78;
-          // Subtle dark tar-seal crack seams meandering across cold tarmac
-          float _crack = 1.0 - smoothstep(0.0, 0.032, abs(sin(vRoadWP.x * 0.16 + sin(vRoadWP.z * 0.27) * 2.6)));
-          diffuseColor.rgb *= (1.0 - _crack * 0.18);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.90, 0.97), clamp(_salt + _edgeSnow, 0.0, 0.85));`);
+          float _driftW = sin(vRoadWP.x * 0.22 + vRoadWP.z * 0.18) * 0.10 + sin(vRoadWP.z * 0.61 - vRoadWP.x * 0.44) * 0.04;
+          // High-contrast coarse crystalline packed-snow grains covering the entire rally road!
+          float _g1 = rHash(floor(vRoadWP.xz * 24.0));
+          float _g2 = rHash(floor(vRoadWP.xz * 56.0 + vec2(7.3, -13.1)));
+          float _crystal = (_g1 * 0.52 + _g2 * 0.48);
+          // Distinct cool blue-slate compacted tire tracks running down both lanes
+          float _rutL = exp(-pow((vRoadUv.x - 0.35) / 0.125, 2.0));
+          float _rutR = exp(-pow((vRoadUv.x - 0.65) / 0.125, 2.0));
+          vec3 _packed = mix(vec3(0.58, 0.70, 0.86), vec3(0.94, 0.97, 1.0), smoothstep(0.18, 0.92, _crystal));
+          vec3 _iceRut = mix(vec3(0.36, 0.49, 0.69), vec3(0.66, 0.77, 0.92), _crystal * 0.68);
+          diffuseColor.rgb = mix(_packed, _iceRut, clamp((_rutL + _rutR) * 0.82, 0.0, 0.86));
+          // Plush fluffy white drifted snow shoulders melting seamlessly into Blender SnowBerms
+          float _edgeSnow = smoothstep(0.68, 0.97, _edge + _driftW);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.96, 1.0), _edgeSnow * 0.94);`);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          vec3 _rv = normalize(cameraPosition - vRoadWP);
+          float _rSeed = rHash(floor(vRoadWP.xz * 34.0));
+          float _rSp = pow(max(dot(normalize(uSnowSunDir + _rv), normalize(vec3((_rSeed - 0.5) * 1.4, 1.0, (rHash(floor(vRoadWP.xz * 34.0) + 9.2) - 0.5) * 1.4))), 0.0), 120.0);
+          float _rFade = 1.0 - smoothstep(18.0, 75.0, length(cameraPosition - vRoadWP)) * 0.65;
+          totalEmissiveRadiance += mix(uSnowSunCol, vec3(0.86, 0.96, 1.0), 0.45) * _rSp * _rFade * uSnowGlintStr * 0.95;`);
       };
       n.material = mat;
     } else if (isRockies) {
@@ -2646,13 +2674,69 @@ function renderShotTray() {
 if (btnShot) btnShot.addEventListener('click', (e) => { requestBugShot(); e.currentTarget.blur(); focusGameCanvas(); });
 if (btnShotsTray) btnShotsTray.addEventListener('click', (e) => { if (shotDrawer) shotDrawer.classList.toggle('hidden'); e.currentTarget.blur(); focusGameCanvas(); });
 
-// Smooth sun & weather transition updater (NOON, SUNSET, MOONLIGHT, WHITEOUT)
+// Smooth sun & weather transition updater + live Sun Angle / Bearing sliders & Chains toggle!
 const _tmpC = new THREE.Color();
 const _curSunDir = new THREE.Vector3(...WEATHER_MODES[0].sunPos).normalize();
 let _tgtSunDir = _curSunDir.clone();
+let customSunOverride = false;
+let sunAngleDeg = 24;
+let sunBearingDeg = 102;
+const sunAngleSlider = document.getElementById('sun-angle');
+const sunBearingSlider = document.getElementById('sun-bearing');
+const btnChains = document.getElementById('btn-chains');
+const weatherTabs = Array.from(document.querySelectorAll('[data-weather]'));
+
+function computeSliderSunDir(elevDeg, azDeg) {
+  const el = (elevDeg * Math.PI) / 180;
+  const az = (azDeg * Math.PI) / 180;
+  return new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).normalize();
+}
+function syncSlidersFromVec(vec) {
+  const n = vec.clone().normalize();
+  sunAngleDeg = Math.round(Math.asin(Math.max(-1, Math.min(1, n.y))) * 180 / Math.PI);
+  sunBearingDeg = Math.round((Math.atan2(n.z, n.x) * 180 / Math.PI + 360) % 360);
+  if (sunAngleSlider) sunAngleSlider.value = String(Math.max(6, Math.min(68, sunAngleDeg)));
+  if (sunBearingSlider) sunBearingSlider.value = String(sunBearingDeg);
+}
+function toggleChains() {
+  car.chainsOn = !car.chainsOn;
+  chainMeshes.forEach((m) => { m.visible = car.chainsOn; });
+  if (btnChains) {
+    btnChains.textContent = car.chainsOn ? 'Chains: On' : 'Chains: Off';
+    btnChains.classList.toggle('is-active', car.chainsOn);
+  }
+}
+if (btnChains) {
+  btnChains.classList.toggle('is-active', car.chainsOn);
+  btnChains.addEventListener('click', (e) => { toggleChains(); e.currentTarget.blur(); focusGameCanvas(); });
+}
+if (sunAngleSlider) {
+  sunAngleSlider.addEventListener('input', () => {
+    sunAngleDeg = Number(sunAngleSlider.value);
+    customSunOverride = true;
+    _tgtSunDir.copy(computeSliderSunDir(sunAngleDeg, sunBearingDeg));
+    _curSunDir.copy(_tgtSunDir);
+  });
+}
+if (sunBearingSlider) {
+  sunBearingSlider.addEventListener('input', () => {
+    sunBearingDeg = Number(sunBearingSlider.value);
+    customSunOverride = true;
+    _tgtSunDir.copy(computeSliderSunDir(sunAngleDeg, sunBearingDeg));
+    _curSunDir.copy(_tgtSunDir);
+  });
+}
+weatherTabs.forEach((tab) => {
+  tab.addEventListener('click', (e) => {
+    customSunOverride = false;
+    applyWeather(Number(tab.dataset.weather));
+    e.currentTarget.blur();
+    focusGameCanvas();
+  });
+});
 
 function syncWeatherState(w, t) {
-  _tgtSunDir.set(...w.sunPos).normalize();
+  if (!customSunOverride) _tgtSunDir.set(...w.sunPos).normalize();
   _curSunDir.lerp(_tgtSunDir, t).normalize();
   skyMat.uniforms.topColor.value.lerp(_tmpC.setHex(w.skyTop), t);
   skyMat.uniforms.midColor.value.lerp(_tmpC.setHex(w.skyMid), t);
@@ -2716,7 +2800,10 @@ function syncWeatherState(w, t) {
 function applyWeather(idx, instant = false) {
   weatherIdx = ((idx % WEATHER_MODES.length) + WEATHER_MODES.length) % WEATHER_MODES.length;
   const w = WEATHER_MODES[weatherIdx];
-  btnWeather.textContent = w.label;
+  customSunOverride = false;
+  if (btnWeather) btnWeather.textContent = w.label;
+  weatherTabs.forEach((tb) => tb.classList.toggle('is-active', Number(tb.dataset.weather) === weatherIdx));
+  syncSlidersFromVec(new THREE.Vector3(...w.sunPos));
   if (instant) syncWeatherState(w, 1.0);
 }
 applyWeather(0, true);
@@ -2753,6 +2840,7 @@ function normalizeDrivingAction(e) {
   if (code === 'KeyQ' || k === 'q') return 'shot';
   if (code === 'KeyC' || k === 'c') return 'cam';
   if (code === 'KeyT' || k === 't') return 'weather';
+  if (code === 'KeyK' || k === 'k') return 'chains';
   if (code === 'KeyH' || k === 'h') return 'tune';
   if (code === 'KeyB' || k === 'b') return 'dash';
   if (code === 'KeyR' || k === 'r') return 'reset';
@@ -2782,6 +2870,7 @@ function onKeyDown(e) {
   if (e.repeat) return;
   if (action === 'cam') cycleCamera();
   if (action === 'weather') applyWeather(weatherIdx + 1);
+  if (action === 'chains') toggleChains();
   if (action === 'tune') cycleTune();
   if (action === 'dash') cycleDash();
   if (action === 'reset') resetCar();
@@ -2926,7 +3015,7 @@ function bindHudButton(el, fn) {
 
 bindHudButton(document.getElementById('btn-drive'), startGame);
 document.querySelectorAll('[data-tune]').forEach((btn) => bindHudButton(btn, () => cycleTune(btn.dataset.tune)));
-bindHudButton(btnWeather, () => applyWeather(weatherIdx + 1));
+if (btnWeather) bindHudButton(btnWeather, () => applyWeather(weatherIdx + 1));
 bindHudButton(btnTune, () => cycleTune());
 bindHudButton(btnDash, cycleDash);
 bindHudButton(btnCamera, cycleCamera);
@@ -3073,11 +3162,11 @@ function animate(now) {
   if (wheels.rl) wheels.rl.rotation.x = -car.wheelSpin;
   if (wheels.rr) wheels.rr.rotation.x = -car.wheelSpin;
 
-  const tailEm = car.braking ? 6.0 : 1.8;
+  const tailEm = car.braking ? 3.2 : 0.95;
   for (const mat of tailMaterials) {
     if ('emissiveIntensity' in mat) mat.emissiveIntensity = tailEm;
   }
-  const tailFlareOp = car.braking ? 0.90 : 0.34;
+  const tailFlareOp = car.braking ? 0.85 : (weatherIdx === 0 ? 0.0 : 0.28);
   tailFlares.forEach((f) => { f.material.opacity = tailFlareOp; });
   const dashOp = car.dashActive ? 0.88 : (car.boosting ? 0.42 : 0.0);
   dashFlares.forEach((f) => {

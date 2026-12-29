@@ -249,6 +249,50 @@ html, body {
   border-color: rgba(255, 255, 255, 0.45);
 }
 
+.hud-btn.is-active {
+  background: rgba(98, 148, 220, 0.48);
+  border-color: rgba(185, 220, 255, 0.78);
+  color: #fff;
+}
+
+.hud-deck {
+  width: min(352px, calc(100vw - 180px));
+  padding: 10px 12px;
+  background: rgba(26, 38, 54, 0.52);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  backdrop-filter: blur(14px);
+  gap: 7px;
+  pointer-events: auto;
+}
+
+.deck-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.sun-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.sun-slider-row span {
+  width: 68px;
+}
+
+.sun-slider-row input[type="range"] {
+  flex: 1;
+  height: 4px;
+  accent-color: #2f80ff;
+  cursor: pointer;
+}
+
 .hud-top-center {
   position: absolute;
   top: 16px;

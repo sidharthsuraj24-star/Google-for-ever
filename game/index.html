@@ -51,22 +51,27 @@
 
   <!-- Minimal Active HUD -->
   <div id="hud" class="hud hidden" aria-live="polite">
-    <!-- Top Left: Biome & Quick Controls -->
-    <div class="hud-top-left">
-      <div class="location-tag">
-        <span class="loc-title">CANADA SNOW</span>
-        <span id="hud-surface" class="surface-badge surface-snow">HARD SNOW</span>
+    <!-- Top Left: Sun/Weather Tabs, Mode Actions & Live Sun Sliders -->
+    <div class="hud-top-left hud-deck">
+      <div class="deck-row">
+        <button class="hud-btn is-active" data-weather="0" type="button">Noon</button>
+        <button class="hud-btn" data-weather="1" type="button">Sunset</button>
+        <button class="hud-btn" data-weather="2" type="button">Moonlight</button>
+        <button class="hud-btn" data-weather="3" type="button">Whiteout</button>
       </div>
-      <div class="quick-actions">
-        <button id="btn-weather" class="hud-btn" type="button" title="Cycle Sky &amp; Weather: Noon / Sunset / Moonlight / Whiteout (T)">NOON</button>
+      <div class="deck-row quick-actions">
+        <span id="hud-surface" class="surface-badge surface-snow">PACKED SNOW</span>
         <button id="btn-tune" class="hud-btn" type="button" title="Cycle Handling Tune (H)">RALLY</button>
-        <button id="btn-dash" class="hud-btn" type="button" title="Cycle Snappy Dash Variant (B)">WHIP 36</button>
         <button id="btn-camera" class="hud-btn" type="button" title="Cycle Camera (C)">CHASE</button>
-        <button id="btn-shot" class="hud-btn" type="button" title="Capture diagnostic screenshot (Q/q)">SHOT [Q]</button>
-        <button id="btn-shots-tray" class="hud-btn hidden" type="button" title="Open captured screenshots &amp; error log">SHOTS (0)</button>
+        <button id="btn-chains" class="hud-btn is-active" type="button" title="Toggle 3D Snow Chains &amp; Grip (K)">Chains: On</button>
+        <button id="btn-dash" class="hud-btn" type="button" title="Cycle Dash Variant (B)">WHIP 36</button>
+        <button id="btn-shot" class="hud-btn" type="button" title="Capture Screenshot (Q)">SHOT [Q]</button>
+        <button id="btn-shots-tray" class="hud-btn hidden" type="button">SHOTS (0)</button>
         <button id="btn-audio" class="hud-btn" type="button" title="Toggle Audio (M)">SFX ON</button>
-        <button id="btn-reset" class="hud-btn" type="button" title="Reset to Road (R)">RESET</button>
+        <button id="btn-reset" class="hud-btn" type="button" title="Reset (R)">Reset</button>
       </div>
+      <label class="sun-slider-row"><span>Sun angle</span><input id="sun-angle" type="range" min="6" max="68" value="24" /></label>
+      <label class="sun-slider-row"><span>Sun bearing</span><input id="sun-bearing" type="range" min="0" max="360" value="102" /></label>
     </div>
 
     <!-- Top Center: Drift Score & Lap Timer -->

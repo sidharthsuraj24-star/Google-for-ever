@@ -36,6 +36,7 @@ export function createCarState(spawn) {
     slipAngle: 0,
     surface: 'tarmac',
     braking: false,
+    chainsOn: false,
     drifting: false,
     boost: 100,
     boosting: false,
@@ -162,7 +163,8 @@ export function stepCarPhysics(car, input, dt, tuneKey = 'rally') {
   lateralVel = worldVx * nrx + worldVz * nrz;
 
   // Surface-specific lateral grip: planted tarmac unless handbraking/drift tune; playful slip on snow & black ice
-  const effectiveGrip = surf.grip * tune.lateralMult * (handbrake ? 0.24 : 1.0);
+  const chainBoost = car.chainsOn && world.surface !== 'tarmac' ? 1.24 : 1.0;
+  const effectiveGrip = surf.grip * tune.lateralMult * chainBoost * (handbrake ? 0.24 : 1.0);
   const baseDamp = world.surface === 'tarmac' ? 11.2 : (world.surface === 'ice' ? 6.2 : 8.2);
   const dampRate = effectiveGrip * (handbrake ? 2.4 : baseDamp);
   lateralVel *= Math.exp(-dampRate * dt);
