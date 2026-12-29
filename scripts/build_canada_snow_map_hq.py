@@ -242,18 +242,18 @@ def _build_road_and_snowberms(layout: dict, root: bpy.types.Object) -> None:
         pts_r = [(-hw - 0.4, -0.06, 0.0), (-hw, 0.06, 0.14), (0.0, 0.125, 0.5), (hw, 0.06, 0.86), (hw + 0.4, -0.06, 1.0)]
         r_rows.append([(bm_r.verts.new(_t2b(s["x"] + rx * lat, s["y"] + dy, s["z"] + rz * lat)), u, dist * 0.14) for lat, dy, u in pts_r])
 
-        # Organic wind-sculpted asymmetric plowed snowbanks (varied crest height, curled lip, cool blue shadows)
-        drift_l = math.sin(i * 0.43) * 0.22 + math.cos(i * 1.13) * 0.10 + math.sin(i * 0.19) * 0.14
-        drift_r = math.cos(i * 0.39) * 0.22 + math.sin(i * 1.07) * 0.10 + math.cos(i * 0.23) * 0.14
+        # Plush, softly rounded alpine snowbanks banking smoothly straight into the packed-snow road!
+        drift_l = math.sin(i * 0.37) * 0.30 + math.cos(i * 0.91) * 0.16 + math.sin(i * 0.17) * 0.20
+        drift_r = math.cos(i * 0.33) * 0.30 + math.sin(i * 0.87) * 0.16 + math.cos(i * 0.21) * 0.20
         pts_b = [
-            (-hw - 4.3, -0.32, 0.0, (0.80, 0.87, 0.96)),
-            (-hw - 2.0, 0.78 + drift_l, 0.45, (0.98, 0.99, 1.0)),
-            (-hw - 0.30, 0.22 + drift_l * 0.25, 0.82, (0.76, 0.84, 0.94)),
-            (-hw + 0.35, -0.10, 1.0, (0.58, 0.66, 0.76)),
-            (hw - 0.35, -0.10, 0.0, (0.58, 0.66, 0.76)),
-            (hw + 0.30, 0.22 + drift_r * 0.25, 0.18, (0.76, 0.84, 0.94)),
-            (hw + 2.0, 0.78 + drift_r, 0.55, (0.98, 0.99, 1.0)),
-            (hw + 4.3, -0.32, 1.0, (0.80, 0.87, 0.96)),
+            (-hw - 5.6, -0.45, 0.0, (0.84, 0.90, 0.98)),
+            (-hw - 2.6, 1.02 + drift_l, 0.42, (0.98, 0.99, 1.0)),
+            (-hw - 0.85, 0.56 + drift_l * 0.45, 0.76, (0.86, 0.92, 0.99)),
+            (-hw + 0.45, -0.05, 1.0, (0.76, 0.84, 0.95)),
+            (hw - 0.45, -0.05, 0.0, (0.76, 0.84, 0.95)),
+            (hw + 0.85, 0.56 + drift_r * 0.45, 0.24, (0.86, 0.92, 0.99)),
+            (hw + 2.6, 1.02 + drift_r, 0.58, (0.98, 0.99, 1.0)),
+            (hw + 5.6, -0.45, 1.0, (0.84, 0.90, 0.98)),
         ]
         b_rows.append([(bm_b.verts.new(_t2b(s["x"] + rx * lat, s["y"] + dy, s["z"] + rz * lat)), u, dist * 0.22, col) for lat, dy, u, col in pts_b])
 
@@ -280,7 +280,7 @@ def _build_road_and_snowberms(layout: dict, root: bpy.types.Object) -> None:
 
 
 def _build_rockies_layer(name: str, r_in: float, r_out: float, rad_segs: int, h_scale: float, base_y: float, seed: float, rock_rgb, snow_rgb, haze: float, root: bpy.types.Object) -> None:
-    rings = 14
+    rings = 22 if rad_segs >= 200 else 18
     bm = bmesh.new()
     vcol = bm.loops.layers.color.new("Col")
     grid = []
@@ -291,15 +291,18 @@ def _build_rockies_layer(name: str, r_in: float, r_out: float, rad_segs: int, h_
         for j in range(rings + 1):
             rt = j / rings
             r = r_in + (r_out - r_in) * rt
-            n1 = 1.0 - abs(math.sin(ang * 3.0 + seed * 1.3))
-            n2 = 1.0 - abs(math.sin(ang * 7.0 - seed * 2.1 + 0.7))
-            n3 = 1.0 - abs(math.sin(ang * 13.0 + seed * 0.8 + rt * 1.8))
-            n4 = math.sin(ang * 23.0 + rt * 4.5 + seed) * 0.5 + 0.5
-            n5 = 1.0 - abs(math.sin(ang * 31.0 - rt * 5.2 + seed * 1.9))
-            rp = (n1 ** 1.3) * 0.42 + (n2 ** 1.6) * 0.26 + n3 * 0.14 + n4 * 0.09 + n5 * 0.09
-            env = math.sin((rt ** 0.78) * math.pi)
-            spine = math.exp(-(((rt - 0.62) / 0.28) ** 2))
-            wy = base_y + max(0.0, (env * 0.65 + spine * 0.52) * rp * h_scale) - (12.0 if rt == 0.0 else 0.0) - (26.0 if rt == 1.0 else 0.0)
+            # Multi-octave ridged multifractal Alps arêtes & sharp glacial cirque spurs
+            w_ang = ang + math.sin(ang * 5.0 + rt * 2.2 + seed) * 0.045
+            n1 = 1.0 - abs(math.sin(w_ang * 4.0 + seed * 1.1))
+            n2 = 1.0 - abs(math.sin(w_ang * 9.0 - seed * 1.9 + rt * 1.4))
+            n3 = 1.0 - abs(math.sin(w_ang * 17.0 + seed * 0.7 - rt * 3.1))
+            n4 = 1.0 - abs(math.sin(w_ang * 29.0 + rt * 5.8 + seed * 2.3))
+            n5 = 1.0 - abs(math.sin(w_ang * 47.0 - rt * 7.6 + seed * 0.9))
+            cirque = math.sin(ang * 11.0 + rt * 4.2 + seed) * 0.5 + 0.5
+            rp = (n1 ** 1.45) * 0.36 + (n2 ** 1.85) * 0.25 + (n3 ** 1.7) * 0.16 + (n4 ** 1.5) * 0.13 + n5 * 0.10
+            env = math.sin((rt ** 0.72) * math.pi)
+            spine = math.exp(-(((rt - 0.58) / 0.24) ** 2))
+            wy = base_y + max(0.0, (env * 0.56 + spine * 0.64) * rp * h_scale * (0.86 + 0.22 * cirque)) - (12.0 if rt == 0.0 else 0.0) - (28.0 if rt == 1.0 else 0.0)
             row.append((bm.verts.new(_t2b(ca * r, wy, sa * r)), wy))
         grid.append(row)
 
@@ -450,8 +453,8 @@ def main() -> None:
 
     _build_snow_terrain(layout, map_root)
     _build_road_and_snowberms(layout, map_root)
-    _build_rockies_layer("Rockies_Foothills", 268.0, 425.0, 144, 118.0, -6.0, 1.4, (0.20, 0.25, 0.32), (0.90, 0.94, 0.99), 0.14, map_root)
-    _build_rockies_layer("Rockies_MainMassif", 405.0, 675.0, 180, 232.0, -4.0, 4.7, (0.24, 0.32, 0.44), (0.96, 0.98, 1.0), 0.28, map_root)
+    _build_rockies_layer("Rockies_Foothills", 252.0, 420.0, 184, 134.0, -6.0, 1.4, (0.18, 0.24, 0.34), (0.92, 0.95, 1.0), 0.12, map_root)
+    _build_rockies_layer("Rockies_MainMassif", 390.0, 668.0, 224, 258.0, -4.0, 4.7, (0.22, 0.30, 0.42), (0.96, 0.98, 1.0), 0.24, map_root)
     _build_timber_lodge(layout, map_root)
     _build_start_gantry(layout, map_root)
 

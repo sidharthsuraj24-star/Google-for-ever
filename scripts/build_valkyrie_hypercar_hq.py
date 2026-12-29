@@ -191,6 +191,7 @@ def _make_materials() -> dict[str, bpy.types.Material]:
         "headlight": _mat("Mat_HeadlightDRL", (0.97, 0.99, 1.0, 1.0), roughness=0.04, emission_color=(0.90, 0.96, 1.0, 1.0), emission_strength=7.5),
         "taillight": _mat("Mat_TaillightLED", (0.98, 0.05, 0.04, 1.0), roughness=0.06, emission_color=(1.0, 0.06, 0.04, 1.0), emission_strength=7.5),
         "exhaust": _mat("Mat_TitaniumExhaust", (0.68, 0.64, 0.58, 1.0), metallic=0.95, roughness=0.20),
+        "chain": _mat("Mat_SnowChainSteel", (0.78, 0.82, 0.88, 1.0), metallic=0.94, roughness=0.22),
     }
 
 
@@ -386,15 +387,31 @@ def _build_f1_aero_wings(mats, root) -> None:
 
     for sx in (-1, 1):
         _box(f"RearStay_{sx}", (0.034, 0.20, 0.24), (sx * 0.34, -1.86, 0.92), mats["carbon"], root, bevel=0.006)
-    _box("RearDiffuser", (1.66, 0.44, 0.28), (0.0, -1.92, 0.29), mats["carbon"], root, rot=(math.radians(16), 0, 0), bevel=0.015)
-    for fx in (-0.64, -0.32, 0.0, 0.32, 0.64):
-        _box(f"RearFin_{fx}", (0.024, 0.38, 0.28), (fx, -2.02, 0.28), mats["carbon"], root, bevel=0.004)
+    # Dorsal F1 sharkfin sweeping along the carbon engine cover toward the rear bridge wing
+    _box("SharkFin", (0.030, 0.92, 0.24), (0.0, -1.32, 1.07), mats["carbon"], root, rot=(math.radians(-10), 0, 0), bevel=0.008)
+
+    # Sculpted curved twin venturi diffuser tunnels + central aero keel splitter + rear plate
+    _box("RearDiffuser", (1.72, 0.48, 0.26), (0.0, -1.90, 0.29), mats["carbon"], root, rot=(math.radians(18), 0, 0), bevel=0.016)
+    for sx in (-1.0, 1.0):
+        # Outer sweeping venturi tunnel arches (Valkyrie signature rear silhouette!)
+        _box(f"DiffTunnelOut_{sx}", (0.042, 0.56, 0.36), (sx * 0.78, -2.02, 0.34), mats["carbon"], root, rot=(math.radians(14), 0, sx * math.radians(-12)), bevel=0.008)
+        _box(f"DiffTunnelArch_{sx}", (0.34, 0.46, 0.048), (sx * 0.58, -1.98, 0.46), mats["carbon"], root, rot=(math.radians(18), sx * math.radians(18), 0), bevel=0.012)
+        _box(f"DiffTunnelIn_{sx}", (0.032, 0.48, 0.34), (sx * 0.34, -2.03, 0.32), mats["carbon"], root, rot=(math.radians(12), 0, sx * math.radians(8)), bevel=0.006)
+    _box("DiffKeelCenter", (0.040, 0.46, 0.34), (0.0, -2.06, 0.30), mats["carbon"], root, rot=(math.radians(8), 0, 0), bevel=0.007)
+    _box("RearPlateBack", (0.38, 0.030, 0.16), (0.0, -2.09, 0.56), mats["carbon_matte"], root, bevel=0.004)
+    _box("RearPlate", (0.34, 0.022, 0.13), (0.0, -2.106, 0.56), mats["white"], root, bevel=0.002)
 
     for ex in (-0.11, 0.11):
         _cyl(f"TopExhaust_{ex}", 0.056, 0.056, 0.22, 20, (ex, -1.96, 0.68), (math.radians(82), 0, 0), mats["exhaust"], root)
         _cyl(f"TopExInner_{ex}", 0.044, 0.044, 0.24, 16, (ex, -1.98, 0.68), (math.radians(82), 0, 0), mats["carbon_matte"], root)
-    _box("TaillightBezel", (1.72, 0.08, 0.064), (0.0, -2.09, 0.72), mats["carbon_matte"], root, bevel=0.008)
-    _box("TaillightBlade", (1.64, 0.04, 0.030), (0.0, -2.125, 0.72), mats["taillight"], root, bevel=0.005)
+
+    # Recessed twin slatted crimson LED taillights + central F1 rain lamp (no flat bar!)
+    for sx in (-1.0, 1.0):
+        _box(f"TailHousing_{sx}", (0.48, 0.08, 0.17), (sx * 0.62, -2.08, 0.67), mats["carbon_matte"], root, rot=(0, 0, sx * math.radians(6)), bevel=0.010)
+        for kz in (-0.042, 0.0, 0.042):
+            for kx in (-0.13, 0.0, 0.13):
+                _box(f"TaillightSlat_{sx}_{kx}_{kz}", (0.088, 0.036, 0.022), (sx * 0.62 + kx, -2.118, 0.67 + kz), mats["taillight"], root, bevel=0.003)
+    _box("TailCenterRain", (0.20, 0.034, 0.034), (0.0, -2.118, 0.72), mats["taillight"], root, bevel=0.004)
 
 
 def _build_wheel(name: str, loc, radius: float, width: float, mats, root, is_right: bool):
@@ -446,6 +463,69 @@ def _build_wheel(name: str, loc, radius: float, width: float, mats, root, is_rig
 
     _cyl(f"{name}_LockRing", 0.076, 0.072, 0.036, 20, (side * width * 0.44, 0, 0), rot_y90, mats["bronze"], pivot)
     _cyl(f"{name}_LockCap", 0.054, 0.048, 0.054, 6, (side * width * 0.46, 0, 0), rot_y90, mats["carbon_matte"], pivot)
+
+    # Toggleable 3D steel diamond-lattice snow chains hugging tire tread & sidewalls!
+    bm_c = bmesh.new()
+    rc = radius + 0.009
+    r_side = radius * 0.85
+    hw_c = width * 0.48
+    # Inner & outer retention wire hoops
+    for hx in (-hw_c, hw_c):
+        n_hoop = 28
+        prev_ring = None
+        for i in range(n_hoop):
+            a = (i / n_hoop) * math.tau
+            pt = Vector((hx, math.cos(a) * r_side, math.sin(a) * r_side))
+            next_a = ((i + 1) / n_hoop) * math.tau
+            npt = Vector((hx, math.cos(next_a) * r_side, math.sin(next_a) * r_side))
+            seg_dir = (npt - pt).normalized()
+            up_v = Vector((1, 0, 0))
+            side_v = seg_dir.cross(up_v).normalized()
+            rad = 0.0075
+            ring = [bm_c.verts.new(pt + up_v * (math.cos(k / 4 * math.tau) * rad) + side_v * (math.sin(k / 4 * math.tau) * rad)) for k in range(4)]
+            if prev_ring is not None:
+                for k in range(4):
+                    kn = (k + 1) % 4
+                    bm_c.faces.new((prev_ring[k], prev_ring[kn], ring[kn], ring[k]))
+            prev_ring = ring
+    # 14 diamond X-cross steel chain strands across tread + sidewall tension links
+    n_cross = 14
+    def _add_strand(pts_list, thick=0.0085):
+        prev = None
+        for idx_p, p_vec in enumerate(pts_list):
+            if idx_p < len(pts_list) - 1:
+                tan = (pts_list[idx_p + 1] - p_vec).normalized()
+            else:
+                tan = (p_vec - pts_list[idx_p - 1]).normalized()
+            nrm = Vector((0, p_vec.y, p_vec.z)).normalized()
+            bi = tan.cross(nrm).normalized()
+            ring = [bm_c.verts.new(p_vec + nrm * (math.cos(k / 4 * math.tau) * thick) + bi * (math.sin(k / 4 * math.tau) * thick)) for k in range(4)]
+            if prev is not None:
+                for k in range(4):
+                    kn = (k + 1) % 4
+                    bm_c.faces.new((prev[k], prev[kn], ring[kn], ring[k]))
+            prev = ring
+    for i in range(n_cross):
+        a0 = (i / n_cross) * math.tau
+        a_mid = ((i + 0.5) / n_cross) * math.tau
+        a1 = ((i + 1.0) / n_cross) * math.tau
+        # Diagonal cross strand A & B forming diamond steel mesh across tread
+        _add_strand([
+            Vector((-hw_c, math.cos(a0) * r_side, math.sin(a0) * r_side)),
+            Vector((-hw_c * 0.72, math.cos(a0) * rc, math.sin(a0) * rc)),
+            Vector((0.0, math.cos(a_mid) * (rc + 0.002), math.sin(a_mid) * (rc + 0.002))),
+            Vector((hw_c * 0.72, math.cos(a1) * rc, math.sin(a1) * rc)),
+            Vector((hw_c, math.cos(a1) * r_side, math.sin(a1) * r_side)),
+        ])
+        _add_strand([
+            Vector((hw_c, math.cos(a0) * r_side, math.sin(a0) * r_side)),
+            Vector((hw_c * 0.72, math.cos(a0) * rc, math.sin(a0) * rc)),
+            Vector((0.0, math.cos(a_mid) * (rc + 0.002), math.sin(a_mid) * (rc + 0.002))),
+            Vector((-hw_c * 0.72, math.cos(a1) * rc, math.sin(a1) * rc)),
+            Vector((-hw_c, math.cos(a1) * r_side, math.sin(a1) * r_side)),
+        ])
+    bmesh.ops.recalc_face_normals(bm_c, faces=bm_c.faces)
+    _link(f"Chains_{name}", bm_c, mats["chain"], pivot, smooth=False)
     return pivot
 
 
