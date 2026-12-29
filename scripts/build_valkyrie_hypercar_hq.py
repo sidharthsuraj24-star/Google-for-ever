@@ -14,7 +14,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
@@ -473,6 +473,7 @@ def _build_wheel(name: str, loc, radius: float, width: float, mats, root, is_rig
     for hx in (-hw_c, hw_c):
         n_hoop = 28
         prev_ring = None
+        first_ring = None
         for i in range(n_hoop):
             a = (i / n_hoop) * math.tau
             pt = Vector((hx, math.cos(a) * r_side, math.sin(a) * r_side))
@@ -483,11 +484,17 @@ def _build_wheel(name: str, loc, radius: float, width: float, mats, root, is_rig
             side_v = seg_dir.cross(up_v).normalized()
             rad = 0.0075
             ring = [bm_c.verts.new(pt + up_v * (math.cos(k / 4 * math.tau) * rad) + side_v * (math.sin(k / 4 * math.tau) * rad)) for k in range(4)]
+            if first_ring is None:
+                first_ring = ring
             if prev_ring is not None:
                 for k in range(4):
                     kn = (k + 1) % 4
                     bm_c.faces.new((prev_ring[k], prev_ring[kn], ring[kn], ring[k]))
             prev_ring = ring
+        if prev_ring is not None and first_ring is not None:
+            for k in range(4):
+                kn = (k + 1) % 4
+                bm_c.faces.new((prev_ring[k], prev_ring[kn], first_ring[kn], first_ring[k]))
     # 14 diamond X-cross steel chain strands across tread + sidewall tension links
     n_cross = 14
     def _add_strand(pts_list, thick=0.0085):
